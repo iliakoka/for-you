@@ -40,7 +40,7 @@ interface Petal {
   rotSpeed: number;
   flipPhase: number;
   flipSpeed: number;
-  tint: number;
+  variant: number;
   alpha: number;
   ephemeral?: boolean;
   life?: number;
@@ -60,7 +60,6 @@ interface Firefly {
   pulsePhase: number;
   pulseSpeed: number;
   isSparkle: boolean;
-  warmth: number;
   ephemeral?: boolean;
   life?: number;
   maxLife?: number;
@@ -80,12 +79,10 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /**
- * Unified 60fps living-world canvas engine powering:
- * - Scene 1: Real animated raindrops sliding down the rectangular bedroom window + warm bedside lamp dust motes
- * - Scene 2: Soft breathing monitor & warm desk-lamp glow + quiet evening workspace dust motes
- * - Scene 3: Breathing golden garden sunbeams + 3-depth-layer 3D falling pink petals
- * - Scene 4: Radiant sunset rays + twinkling Tbilisi skyline lights + upward golden fireflies
- * - All scenes: Interactive tap & swipe particle bursts + luminous ripples
+ * 60fps iOS-Safari-optimized canvas FX engine:
+ * - Caps DPR at 1.5 to reduce retina fill rate
+ * - Pre-renders glow & petal sprites once onto tiny offscreen canvases (zero per-frame gradient allocations)
+ * - Only renders active scenes (skips off-screen scenes and skips front canvas completely when idle)
  */
 export class LivingFxEngine {
   private w = 390;
@@ -94,6 +91,8 @@ export class LivingFxEngine {
   private frameWidth = 390;
   private reducedMotion = false;
   private time = 0;
+  private frontWasDirty = false;
+  private backWasDirty = false;
 
   private rain: RainDrop[] = [];
   private dust: DustMote[] = [];
@@ -108,6 +107,10 @@ export class LivingFxEngine {
   private backCtx: CanvasRenderingContext2D | null = null;
   private frontCtx: CanvasRenderingContext2D | null = null;
 
+  // Cached offscreen sprite stamps (avoid per-frame createRadialGradient on mobile Safari)
+  private glowSprite: HTMLCanvasElement | null = null;
+  private petalSprites: HTMLCanvasElement[] = [];
+
   init(
     backCanvas: HTMLCanvasElement,
     frontCanvas: HTMLCanvasElement,
@@ -116,12 +119,13 @@ export class LivingFxEngine {
     this.reducedMotion = reducedMotion;
     this.backCtx = backCanvas.getContext('2d');
     this.frontCtx = frontCanvas.getContext('2d');
+    this.buildSprites();
     this.resize(backCanvas, frontCanvas);
     this.seedParticles();
   }
 
   resize(backCanvas: HTMLCanvasElement, frontCanvas: HTMLCanvasElement): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     this.w = window.innerWidth;
     this.h = window.innerHeight;
 
@@ -162,8 +166,8 @@ export class LivingFxEngine {
         x,
         y,
         radius: 6,
-        maxRadius: sceneIdx === 1 ? 115 : 88,
-        alpha: 0.72,
+        maxRadius: sceneIdx === 1 ? 105 : 82,
+        alpha: 0.7,
         color: rippleColor,
       });
 
@@ -172,69 +176,68 @@ export class LivingFxEngine {
           x,
           y,
           radius: 1,
-          maxRadius: 150,
-          alpha: 0.45,
+          maxRadius: 138,
+          alpha: 0.42,
           color: '255, 204, 218',
         });
       }
     }
 
     if (scenePos >= 1.65) {
-      const count = isDrag ? 2 : sceneIdx === 3 ? 11 : 13;
+      const count = isDrag ? 2 : 9;
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
-        const speed = (isDrag ? 28 : 55) + Math.random() * (isDrag ? 45 : 95);
+        const speed = (isDrag ? 28 : 50) + Math.random() * (isDrag ? 40 : 85);
         this.burstPetals.push({
           x: x + (Math.random() - 0.5) * 14,
           y: y + (Math.random() - 0.5) * 14,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 36,
-          size: 7.5 + Math.random() * 8.5,
-          speedY: 26 + Math.random() * 22,
+          vy: Math.sin(angle) * speed - 34,
+          size: 7 + Math.random() * 8,
+          speedY: 26 + Math.random() * 20,
           driftX: (Math.random() - 0.5) * 16,
-          swayAmp: 14 + Math.random() * 18,
-          swayFreq: 0.9 + Math.random() * 0.8,
+          swayAmp: 14 + Math.random() * 16,
+          swayFreq: 0.9 + Math.random() * 0.7,
           phase: Math.random() * Math.PI * 2,
           rotation: Math.random() * Math.PI * 2,
-          rotSpeed: (Math.random() - 0.5) * 3.2,
+          rotSpeed: (Math.random() - 0.5) * 3,
           flipPhase: Math.random() * Math.PI * 2,
-          flipSpeed: 1.5 + Math.random() * 1.8,
-          tint: Math.random(),
-          alpha: 0.88,
+          flipSpeed: 1.5 + Math.random() * 1.6,
+          variant: i % 3,
+          alpha: 0.86,
           ephemeral: true,
           life: 0,
-          maxLife: 2.2 + Math.random() * 1.4,
+          maxLife: 2.0 + Math.random() * 1.2,
         });
       }
     }
 
-    const sparkCount = isDrag ? 2 : sceneIdx === 3 ? 16 : 9;
+    const sparkCount = isDrag ? 2 : sceneIdx === 3 ? 11 : 7;
     for (let i = 0; i < sparkCount; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = (isDrag ? 16 : 26) + Math.random() * 58;
+      const speed = (isDrag ? 16 : 24) + Math.random() * 52;
       this.burstSparks.push({
         x: x + (Math.random() - 0.5) * 12,
         y: y + (Math.random() - 0.5) * 12,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 32,
-        radius: 1.5 + Math.random() * 2.5,
-        speedY: 24 + Math.random() * 24,
-        swayAmp: 10 + Math.random() * 16,
-        swayFreq: 1.1 + Math.random() * 1.2,
+        vy: Math.sin(angle) * speed - 30,
+        radius: 1.5 + Math.random() * 2.2,
+        speedY: 22 + Math.random() * 22,
+        swayAmp: 9 + Math.random() * 14,
+        swayFreq: 1.1 + Math.random() * 1.1,
         phase: Math.random() * Math.PI * 2,
         pulsePhase: Math.random() * Math.PI * 2,
-        pulseSpeed: 3 + Math.random() * 2.5,
-        isSparkle: Math.random() > 0.45,
-        warmth: Math.random(),
+        pulseSpeed: 3 + Math.random() * 2.2,
+        isSparkle: Math.random() > 0.5,
         ephemeral: true,
         life: 0,
-        maxLife: 1.3 + Math.random() * 1.1,
+        maxLife: 1.2 + Math.random() * 1.0,
       });
     }
 
-    if (this.burstPetals.length > 64) this.burstPetals.splice(0, this.burstPetals.length - 64);
-    if (this.burstSparks.length > 72) this.burstSparks.splice(0, this.burstSparks.length - 72);
-    if (this.ripples.length > 10) this.ripples.splice(0, this.ripples.length - 10);
+    if (this.burstPetals.length > 36) this.burstPetals.splice(0, this.burstPetals.length - 36);
+    if (this.burstSparks.length > 40) this.burstSparks.splice(0, this.burstSparks.length - 40);
+    if (this.ripples.length > 6) this.ripples.splice(0, this.ripples.length - 6);
   }
 
   render(
@@ -251,118 +254,163 @@ export class LivingFxEngine {
     const frontCtx = this.frontCtx;
     if (!backCtx || !frontCtx) return;
 
-    backCtx.clearRect(0, 0, this.w, this.h);
-    frontCtx.clearRect(0, 0, this.w, this.h);
-
-    // 1. SCENE 1: Rectangular bedroom window rain + warm bedside lamp dust motes
-    if (weights.s1 > 0.01) {
-      this.drawScene1Atmosphere(backCtx, dt * motion, weights.s1, tiltX, tiltY);
-    }
-
-    // 2. SCENE 2: Subtle home workspace monitor glow + warm desk-lamp dust motes
-    if (weights.s2 > 0.01) {
-      this.drawScene2Workspace(backCtx, dt * motion, weights.s2, tiltX, tiltY);
-    }
-
-    // 3. SCENE 3: Breathing golden sunbeams in the blooming garden
-    if (weights.s3 > 0.01) {
-      this.drawScene3Sunbeams(backCtx, weights.s3);
-    }
-
-    // 4. SCENE 4: Radiant horizon sun glow + twinkling Tbilisi skyline lights
-    if (weights.s4 > 0.01) {
-      this.drawScene4SkylineGlow(backCtx, weights.s4);
-    }
-
-    // 5. SCENES 3 & 4: 3-depth-layer 3D falling pink rose petals
     const petalAlpha = Math.min(1, weights.s3 + weights.s4);
-    if (petalAlpha > 0.01) {
-      backCtx.save();
-      backCtx.globalAlpha = petalAlpha * 0.85;
-      this.updateAndDrawPetals(
-        backCtx,
-        this.backPetals,
-        dt * motion,
-        scrollImpulse * 28,
-        weights.s4,
-        tiltX * 8
-      );
-      backCtx.globalAlpha = petalAlpha;
-      this.updateAndDrawPetals(
-        backCtx,
-        this.midPetals,
-        dt * motion,
-        scrollImpulse * 78,
-        weights.s4,
-        tiltX * 16
-      );
-      backCtx.restore();
 
-      frontCtx.save();
-      frontCtx.globalAlpha = petalAlpha * 0.88;
-      this.updateAndDrawPetals(
-        frontCtx,
-        this.frontPetals,
-        dt * motion,
-        scrollImpulse * 185,
-        weights.s4,
-        tiltX * 30
-      );
-      frontCtx.restore();
-    }
+    // Back canvas: only draw currently visible scenes
+    const hasBackWork =
+      weights.s1 > 0.005 ||
+      weights.s2 > 0.005 ||
+      weights.s3 > 0.005 ||
+      weights.s4 > 0.005;
 
-    // 6. SCENE 4: Upward-drifting glowing golden fireflies & sparkles
-    if (weights.s4 > 0.01) {
-      frontCtx.save();
-      frontCtx.globalAlpha = weights.s4;
-      this.updateAndDrawFireflies(frontCtx, this.fireflies, dt * motion, tiltX * 18);
-      frontCtx.restore();
+    if (hasBackWork) {
+      backCtx.clearRect(0, 0, this.w, this.h);
+      this.backWasDirty = true;
+
+      if (weights.s1 > 0.005) {
+        this.drawScene1Atmosphere(backCtx, dt * motion, weights.s1, tiltX, tiltY);
+      }
+      if (weights.s2 > 0.005) {
+        this.drawScene2Workspace(backCtx, dt * motion, weights.s2, tiltX, tiltY);
+      }
+      if (weights.s3 > 0.005) {
+        this.drawScene3Sunbeams(backCtx, weights.s3);
+      }
+      if (weights.s4 > 0.005) {
+        this.drawScene4SkylineGlow(backCtx, weights.s4);
+      }
+      if (petalAlpha > 0.005) {
+        backCtx.save();
+        backCtx.globalAlpha = petalAlpha * 0.84;
+        this.updateAndDrawPetals(backCtx, this.backPetals, dt * motion, scrollImpulse * 26, tiltX * 6);
+        backCtx.globalAlpha = petalAlpha;
+        this.updateAndDrawPetals(backCtx, this.midPetals, dt * motion, scrollImpulse * 68, tiltX * 12);
+        backCtx.restore();
+      }
+    } else if (this.backWasDirty) {
+      backCtx.clearRect(0, 0, this.w, this.h);
+      this.backWasDirty = false;
     }
 
-    // 7. ALL SCENES: Interactive touch ripples, burst petals & sparkles
-    if (this.ripples.length > 0) {
-      this.updateAndDrawRipples(frontCtx, dt * motion);
+    // Front canvas: skip entirely when Scenes 1 & 2 have no active bursts/ripples
+    const hasFrontWork =
+      petalAlpha > 0.005 ||
+      weights.s4 > 0.005 ||
+      this.ripples.length > 0 ||
+      this.burstPetals.length > 0 ||
+      this.burstSparks.length > 0;
+
+    if (hasFrontWork) {
+      frontCtx.clearRect(0, 0, this.w, this.h);
+      this.frontWasDirty = true;
+
+      if (petalAlpha > 0.005) {
+        frontCtx.save();
+        frontCtx.globalAlpha = petalAlpha * 0.85;
+        this.updateAndDrawPetals(frontCtx, this.frontPetals, dt * motion, scrollImpulse * 155, tiltX * 22);
+        frontCtx.restore();
+      }
+      if (weights.s4 > 0.005) {
+        frontCtx.save();
+        frontCtx.globalAlpha = weights.s4;
+        this.updateAndDrawFireflies(frontCtx, this.fireflies, dt * motion, tiltX * 14);
+        frontCtx.restore();
+      }
+      if (this.ripples.length > 0) {
+        this.updateAndDrawRipples(frontCtx, dt * motion);
+      }
+      if (this.burstPetals.length > 0) {
+        this.updateAndDrawPetals(frontCtx, this.burstPetals, dt * motion, 0, 0);
+      }
+      if (this.burstSparks.length > 0) {
+        this.updateAndDrawFireflies(frontCtx, this.burstSparks, dt * motion, 0);
+      }
+    } else if (this.frontWasDirty) {
+      frontCtx.clearRect(0, 0, this.w, this.h);
+      this.frontWasDirty = false;
     }
-    if (this.burstPetals.length > 0) {
-      this.updateAndDrawPetals(frontCtx, this.burstPetals, dt * motion, 0, weights.s4, 0);
+  }
+
+  private buildSprites(): void {
+    if (typeof document === 'undefined') return;
+
+    // 1. Pre-rendered golden glow halo sprite (replaces per-particle createRadialGradient)
+    const glow = document.createElement('canvas');
+    glow.width = 40;
+    glow.height = 40;
+    const gctx = glow.getContext('2d');
+    if (gctx) {
+      const grad = gctx.createRadialGradient(20, 20, 0, 20, 20, 20);
+      grad.addColorStop(0, 'rgba(255, 246, 212, 1)');
+      grad.addColorStop(0.38, 'rgba(255, 212, 154, 0.5)');
+      grad.addColorStop(1, 'rgba(255, 186, 134, 0)');
+      gctx.fillStyle = grad;
+      gctx.fillRect(0, 0, 40, 40);
+      this.glowSprite = glow;
     }
-    if (this.burstSparks.length > 0) {
-      this.updateAndDrawFireflies(frontCtx, this.burstSparks, dt * motion, 0);
+
+    // 2. Three pre-rendered rose-pink petal variants (drawn via fast drawImage)
+    const palettes: [string, string, string][] = [
+      ['#fff5f8', '#ffc4d8', '#f29eb9'],
+      ['#fff2f6', '#f9a8c4', '#e882a6'],
+      ['#fff7f2', '#ffcca8', '#f49cb2'],
+    ];
+    this.petalSprites = [];
+    for (const [c0, c1, c2] of palettes) {
+      const c = document.createElement('canvas');
+      c.width = 36;
+      c.height = 36;
+      const pctx = c.getContext('2d');
+      if (pctx) {
+        pctx.translate(18, 18);
+        const grad = pctx.createRadialGradient(-3, -2, 0, 0, 0, 15);
+        grad.addColorStop(0, c0);
+        grad.addColorStop(0.55, c1);
+        grad.addColorStop(1, c2);
+        pctx.fillStyle = grad;
+        pctx.beginPath();
+        pctx.moveTo(0, -8);
+        pctx.bezierCurveTo(12, -13, 15, 5, 0, 13);
+        pctx.bezierCurveTo(-15, 5, -12, -13, 0, -8);
+        pctx.closePath();
+        pctx.fill();
+        this.petalSprites.push(c);
+      }
     }
   }
 
   private seedParticles(): void {
     const isMobile = this.w < 768;
 
-    this.rain = Array.from({ length: 46 }, () => ({
+    this.rain = Array.from({ length: isMobile ? 28 : 38 }, () => ({
       u: Math.random(),
       v: Math.random(),
-      len: 14 + Math.random() * 28,
+      len: 14 + Math.random() * 26,
       speed: 0.45 + Math.random() * 0.55,
-      alpha: 0.28 + Math.random() * 0.45,
-      width: 0.9 + Math.random() * 0.85,
+      alpha: 0.28 + Math.random() * 0.42,
+      width: 1.0 + Math.random() * 0.75,
     }));
 
-    this.dust = Array.from({ length: 20 }, () => ({
+    this.dust = Array.from({ length: isMobile ? 12 : 18 }, () => ({
       x: Math.random(),
       y: 0.16 + Math.random() * 0.58,
-      r: 1.1 + Math.random() * 2.1,
+      r: 1.1 + Math.random() * 2.0,
       vx: (Math.random() - 0.5) * 0.01,
       vy: -(0.005 + Math.random() * 0.012),
       phase: Math.random() * Math.PI * 2,
-      pulseSpeed: 1.1 + Math.random() * 1.6,
+      pulseSpeed: 1.1 + Math.random() * 1.5,
     }));
 
-    this.backPetals = Array.from({ length: isMobile ? 16 : 22 }, () =>
+    this.backPetals = Array.from({ length: isMobile ? 10 : 16 }, () =>
       this.createPetal('back')
     );
-    this.midPetals = Array.from({ length: isMobile ? 14 : 18 }, () =>
+    this.midPetals = Array.from({ length: isMobile ? 9 : 14 }, () =>
       this.createPetal('mid')
     );
-    this.frontPetals = Array.from({ length: isMobile ? 9 : 12 }, () =>
+    this.frontPetals = Array.from({ length: isMobile ? 6 : 9 }, () =>
       this.createPetal('front')
     );
-    this.fireflies = Array.from({ length: isMobile ? 32 : 44 }, () =>
+    this.fireflies = Array.from({ length: isMobile ? 18 : 28 }, () =>
       this.createFirefly()
     );
   }
@@ -370,17 +418,17 @@ export class LivingFxEngine {
   private createPetal(depth: 'back' | 'mid' | 'front'): Petal {
     const size =
       depth === 'front'
-        ? 12 + Math.random() * 6.5
+        ? 11.5 + Math.random() * 6
         : depth === 'mid'
-          ? 6.5 + Math.random() * 3.2
-          : 3.5 + Math.random() * 2.2;
+          ? 6.5 + Math.random() * 3
+          : 3.8 + Math.random() * 2;
 
     const speedY =
       depth === 'front'
-        ? 38 + Math.random() * 24
+        ? 36 + Math.random() * 22
         : depth === 'mid'
-          ? 22 + Math.random() * 16
-          : 12 + Math.random() * 12;
+          ? 22 + Math.random() * 15
+          : 12 + Math.random() * 11;
 
     return {
       x: this.frameLeft + Math.random() * this.frameWidth,
@@ -389,16 +437,16 @@ export class LivingFxEngine {
       vy: 0,
       size,
       speedY,
-      driftX: depth === 'front' ? 14 + Math.random() * 16 : 6 + Math.random() * 10,
-      swayAmp: depth === 'front' ? 20 + Math.random() * 22 : 10 + Math.random() * 14,
-      swayFreq: depth === 'front' ? 0.65 + Math.random() * 0.65 : 0.45 + Math.random() * 0.6,
+      driftX: depth === 'front' ? 14 + Math.random() * 14 : 6 + Math.random() * 9,
+      swayAmp: depth === 'front' ? 18 + Math.random() * 20 : 10 + Math.random() * 12,
+      swayFreq: depth === 'front' ? 0.65 + Math.random() * 0.6 : 0.45 + Math.random() * 0.55,
       phase: Math.random() * Math.PI * 2,
       rotation: Math.random() * Math.PI * 2,
-      rotSpeed: (Math.random() - 0.5) * (depth === 'front' ? 1.25 : 0.85),
+      rotSpeed: (Math.random() - 0.5) * (depth === 'front' ? 1.2 : 0.8),
       flipPhase: Math.random() * Math.PI * 2,
-      flipSpeed: 0.7 + Math.random() * 1.1,
-      tint: Math.random(),
-      alpha: depth === 'front' ? 0.36 + Math.random() * 0.32 : 0.56 + Math.random() * 0.34,
+      flipSpeed: 0.7 + Math.random() * 1.0,
+      variant: Math.floor(Math.random() * 3),
+      alpha: depth === 'front' ? 0.34 + Math.random() * 0.28 : 0.54 + Math.random() * 0.34,
     };
   }
 
@@ -408,15 +456,14 @@ export class LivingFxEngine {
       y: Math.random() * this.h,
       vx: 0,
       vy: 0,
-      radius: 1.4 + Math.random() * 2.5,
-      speedY: 11 + Math.random() * 18,
-      swayAmp: 9 + Math.random() * 16,
-      swayFreq: 0.55 + Math.random() * 0.85,
+      radius: 1.5 + Math.random() * 2.4,
+      speedY: 11 + Math.random() * 16,
+      swayAmp: 8 + Math.random() * 14,
+      swayFreq: 0.55 + Math.random() * 0.8,
       phase: Math.random() * Math.PI * 2,
       pulsePhase: Math.random() * Math.PI * 2,
-      pulseSpeed: 1.3 + Math.random() * 2.0,
-      isSparkle: Math.random() > 0.58,
-      warmth: Math.random(),
+      pulseSpeed: 1.3 + Math.random() * 1.8,
+      isSparkle: Math.random() > 0.6,
     };
   }
 
@@ -427,21 +474,21 @@ export class LivingFxEngine {
     tiltX: number,
     tiltY: number
   ): void {
-    // Crisp rectangular window bounds matching bg-scene-1.jpg
     const winW = this.frameWidth * 0.64;
     const winH = this.h * 0.305;
-    const winX = this.frameLeft + this.frameWidth * 0.18 - tiltX * 9;
-    const winY = this.h * 0.068 - tiltY * 5;
-    const headCenterX = this.frameLeft + this.frameWidth * 0.5 - tiltX * 9;
-    const headCenterY = this.h * 0.345 - tiltY * 5;
+    const winX = this.frameLeft + this.frameWidth * 0.18 - tiltX * 7;
+    const winY = this.h * 0.068 - tiltY * 4;
+    const headCenterX = this.frameLeft + this.frameWidth * 0.5 - tiltX * 7;
+    const headCenterY = this.h * 0.345 - tiltY * 4;
     const headRx = this.frameWidth * 0.21;
     const headRy = this.h * 0.115;
 
     ctx.save();
-    ctx.globalAlpha = opacity;
     ctx.beginPath();
     ctx.rect(winX, winY, winW, winH);
     ctx.clip();
+    ctx.strokeStyle = 'rgba(246, 238, 255, 0.78)';
+    ctx.lineCap = 'round';
 
     for (const drop of this.rain) {
       drop.v += drop.speed * dt;
@@ -452,35 +499,20 @@ export class LivingFxEngine {
       const x = winX + drop.u * winW;
       const y = winY + drop.v * winH;
 
-      // Skip raindrops overlapping her head/hair silhouette so rain stays behind her
       const nx = (x - headCenterX) / headRx;
       const ny = (y - headCenterY) / headRy;
-      if (nx * nx + ny * ny < 1.0) {
-        continue;
-      }
+      if (nx * nx + ny * ny < 1.0) continue;
 
-      const grad = ctx.createLinearGradient(x, y - drop.len, x - 1.5, y);
-      grad.addColorStop(0, 'rgba(235, 224, 255, 0)');
-      grad.addColorStop(0.75, `rgba(244, 236, 255, ${(drop.alpha * 0.8).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(255, 252, 255, ${drop.alpha.toFixed(3)})`);
-
-      ctx.strokeStyle = grad;
+      ctx.globalAlpha = opacity * drop.alpha;
       ctx.lineWidth = drop.width;
-      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x, y - drop.len);
-      ctx.lineTo(x - 1.6, y);
+      ctx.lineTo(x - 1.5, y);
       ctx.stroke();
-
-      ctx.fillStyle = `rgba(255, 250, 255, ${(drop.alpha * 0.9).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(x - 1.6, y, drop.width * 0.72, 0, Math.PI * 2);
-      ctx.fill();
     }
     ctx.restore();
 
-    // Warm golden dust motes drifting lazily near the bedside lamp
-    this.drawDustMotes(ctx, dt, opacity * 0.9, 0.2, 0.96);
+    this.drawDustMotes(ctx, dt, opacity * 0.85, 0.2, 0.96);
   }
 
   private drawScene2Workspace(
@@ -490,39 +522,18 @@ export class LivingFxEngine {
     tiltX: number,
     tiltY: number
   ): void {
-    ctx.save();
-    ctx.globalAlpha = opacity;
+    if (this.glowSprite) {
+      ctx.save();
+      const lampPulse = 0.82 + 0.18 * Math.sin(this.time * 1.1 + 1.2);
+      const lampX = this.frameLeft + this.frameWidth * 0.43 - tiltX * 7;
+      const lampY = this.h * 0.37 - tiltY * 4;
+      const size = this.frameWidth * 0.56;
+      ctx.globalAlpha = opacity * 0.26 * lampPulse;
+      ctx.drawImage(this.glowSprite, lampX - size * 0.5, lampY - size * 0.5, size, size);
+      ctx.restore();
+    }
 
-    // Subtle breathing computer monitor ambient glow on the left
-    const monX = this.frameLeft + this.frameWidth * 0.2 - tiltX * 9;
-    const monY = this.h * 0.37 - tiltY * 5;
-    const monPulse = 0.85 + 0.15 * Math.sin(this.time * 1.7);
-    const monGrad = ctx.createRadialGradient(monX, monY, 0, monX, monY, this.frameWidth * 0.34);
-    monGrad.addColorStop(0, `rgba(196, 214, 255, ${(0.12 * monPulse).toFixed(3)})`);
-    monGrad.addColorStop(0.55, `rgba(170, 188, 240, ${(0.05 * monPulse).toFixed(3)})`);
-    monGrad.addColorStop(1, 'rgba(170, 188, 240, 0)');
-    ctx.fillStyle = monGrad;
-    ctx.beginPath();
-    ctx.arc(monX, monY, this.frameWidth * 0.34, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Soft warm breathing desk-lamp glow behind the desk
-    const lampX = this.frameLeft + this.frameWidth * 0.43 - tiltX * 9;
-    const lampY = this.h * 0.37 - tiltY * 5;
-    const lampPulse = 0.84 + 0.16 * Math.sin(this.time * 1.1 + 1.2);
-    const lampGrad = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, this.frameWidth * 0.28);
-    lampGrad.addColorStop(0, `rgba(255, 214, 150, ${(0.22 * lampPulse).toFixed(3)})`);
-    lampGrad.addColorStop(0.5, `rgba(255, 186, 120, ${(0.08 * lampPulse).toFixed(3)})`);
-    lampGrad.addColorStop(1, 'rgba(255, 186, 120, 0)');
-    ctx.fillStyle = lampGrad;
-    ctx.beginPath();
-    ctx.arc(lampX, lampY, this.frameWidth * 0.28, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-
-    // Quiet warm dust motes drifting softly in the desk-lamp light
-    this.drawDustMotes(ctx, dt, opacity * 0.65, 0.1, 0.65);
+    this.drawDustMotes(ctx, dt, opacity * 0.6, 0.1, 0.65);
   }
 
   private drawDustMotes(
@@ -532,8 +543,10 @@ export class LivingFxEngine {
     minU: number,
     maxU: number
   ): void {
+    const sprite = this.glowSprite;
+    if (!sprite) return;
+
     ctx.save();
-    ctx.globalAlpha = opacity;
     for (const m of this.dust) {
       m.phase += m.pulseSpeed * dt;
       m.x += (m.vx + Math.sin(m.phase) * 0.007) * dt;
@@ -547,45 +560,35 @@ export class LivingFxEngine {
       }
       const mx = this.frameLeft + m.x * this.frameWidth;
       const my = m.y * this.h;
-      const glow = 0.24 + 0.6 * (0.5 + 0.5 * Math.sin(m.phase));
+      const glow = 0.24 + 0.58 * (0.5 + 0.5 * Math.sin(m.phase));
+      const d = m.r * 6.5;
 
-      const halo = ctx.createRadialGradient(mx, my, 0, mx, my, m.r * 3.4);
-      halo.addColorStop(0, `rgba(255, 236, 198, ${(glow * 0.78).toFixed(3)})`);
-      halo.addColorStop(1, 'rgba(255, 210, 154, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(mx, my, m.r * 3.4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = opacity * glow * 0.8;
+      ctx.drawImage(sprite, mx - d * 0.5, my - d * 0.5, d, d);
     }
     ctx.restore();
   }
 
   private drawScene3Sunbeams(ctx: CanvasRenderingContext2D, opacity: number): void {
     ctx.save();
-    ctx.globalAlpha = opacity;
     const cx = this.frameLeft + this.frameWidth * 0.34;
     const cy = this.h * 0.14;
+    const len = this.h * 0.68;
 
-    for (let i = 0; i < 3; i++) {
-      const sway = Math.sin(this.time * 0.55 + i * 1.9) * 0.06;
-      const pulse = 0.65 + 0.35 * Math.sin(this.time * 0.8 + i * 2.3);
-      const angle = 0.68 + i * 0.26 + sway;
-      const len = this.h * 0.72;
-      const spread = 0.11;
+    for (let i = 0; i < 2; i++) {
+      const sway = Math.sin(this.time * 0.55 + i * 2.1) * 0.05;
+      const pulse = 0.65 + 0.35 * Math.sin(this.time * 0.8 + i * 2.4);
+      const angle = 0.72 + i * 0.32 + sway;
 
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(angle);
-      const grad = ctx.createLinearGradient(0, 0, len, 0);
-      grad.addColorStop(0, `rgba(255, 246, 224, ${(0.22 * pulse).toFixed(3)})`);
-      grad.addColorStop(0.55, `rgba(255, 222, 206, ${(0.09 * pulse).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255, 222, 206, 0)');
-
-      ctx.fillStyle = grad;
+      ctx.globalAlpha = opacity * 0.11 * pulse;
+      ctx.fillStyle = '#fff3dc';
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(len, -len * spread);
-      ctx.lineTo(len, len * spread);
+      ctx.lineTo(len, -len * 0.1);
+      ctx.lineTo(len, len * 0.1);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -594,34 +597,23 @@ export class LivingFxEngine {
   }
 
   private drawScene4SkylineGlow(ctx: CanvasRenderingContext2D, opacity: number): void {
-    ctx.save();
-    ctx.globalAlpha = opacity;
+    const sprite = this.glowSprite;
+    if (!sprite) return;
 
+    ctx.save();
     const sunX = this.frameLeft + this.frameWidth * 0.34;
     const sunY = this.h * 0.47;
-    const breath = 0.86 + 0.14 * Math.sin(this.time * 1.15);
-    const sunRad = this.frameWidth * 0.42 * breath;
+    const breath = 0.88 + 0.12 * Math.sin(this.time * 1.15);
+    const sunSize = this.frameWidth * 0.78 * breath;
+    ctx.globalAlpha = opacity * 0.42;
+    ctx.drawImage(sprite, sunX - sunSize * 0.5, sunY - sunSize * 0.5, sunSize, sunSize);
 
-    const sunGlow = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunRad);
-    sunGlow.addColorStop(0, 'rgba(255, 248, 214, 0.42)');
-    sunGlow.addColorStop(0.42, 'rgba(255, 198, 146, 0.18)');
-    sunGlow.addColorStop(1, 'rgba(255, 160, 130, 0)');
-    ctx.fillStyle = sunGlow;
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, sunRad, 0, Math.PI * 2);
-    ctx.fill();
-
+    // Twinkling Mtatsminda TV Tower spire beacon
     const beaconPulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.time * 2.4));
     const tx = this.frameLeft + this.frameWidth * 0.755;
     const ty = this.h * 0.205;
-    const bGrad = ctx.createRadialGradient(tx, ty, 0, tx, ty, 12);
-    bGrad.addColorStop(0, `rgba(255, 232, 246, ${(beaconPulse * 0.9).toFixed(3)})`);
-    bGrad.addColorStop(1, 'rgba(255, 170, 214, 0)');
-    ctx.fillStyle = bGrad;
-    ctx.beginPath();
-    ctx.arc(tx, ty, 12, 0, Math.PI * 2);
-    ctx.fill();
-
+    ctx.globalAlpha = opacity * beaconPulse * 0.9;
+    ctx.drawImage(sprite, tx - 11, ty - 11, 22, 22);
     ctx.restore();
   }
 
@@ -630,9 +622,11 @@ export class LivingFxEngine {
     petals: Petal[],
     dt: number,
     parallaxPush: number,
-    sunsetMix: number,
     windOffsetX: number
   ): void {
+    const sprites = this.petalSprites;
+    if (sprites.length === 0) return;
+
     for (let i = petals.length - 1; i >= 0; i--) {
       const p = petals[i];
       if (p.ephemeral) {
@@ -655,17 +649,17 @@ export class LivingFxEngine {
       p.flipPhase += p.flipSpeed * dt;
 
       if (!p.ephemeral) {
-        if (p.y > this.h + 38) {
-          p.y = -28;
+        if (p.y > this.h + 36) {
+          p.y = -26;
           p.x = this.frameLeft + Math.random() * this.frameWidth;
-        } else if (p.y < -44) {
-          p.y = this.h + 28;
+        } else if (p.y < -42) {
+          p.y = this.h + 26;
           p.x = this.frameLeft + Math.random() * this.frameWidth;
         }
-        if (p.x > this.frameLeft + this.frameWidth + 42) {
-          p.x = this.frameLeft - 32;
-        } else if (p.x < this.frameLeft - 42) {
-          p.x = this.frameLeft + this.frameWidth + 32;
+        if (p.x > this.frameLeft + this.frameWidth + 40) {
+          p.x = this.frameLeft - 30;
+        } else if (p.x < this.frameLeft - 40) {
+          p.x = this.frameLeft + this.frameWidth + 30;
         }
       }
 
@@ -675,28 +669,16 @@ export class LivingFxEngine {
       const alpha = p.alpha * lifeFade;
       if (alpha <= 0.01) continue;
 
-      const flipScale = 0.35 + 0.65 * Math.abs(Math.cos(p.flipPhase));
-      const r = Math.round(lerp(lerp(255, 246, p.tint), 255, sunsetMix * 0.45));
-      const g = Math.round(lerp(lerp(196, 148, p.tint), 208, sunsetMix * 0.42));
-      const b = Math.round(lerp(lerp(218, 184, p.tint), 192, sunsetMix * 0.3));
+      const flipScale = 0.36 + 0.64 * Math.abs(Math.cos(p.flipPhase));
+      const d = p.size * 2.2;
+      const sprite = sprites[p.variant % sprites.length];
 
       ctx.save();
+      ctx.globalAlpha *= alpha;
       ctx.translate(p.x + windOffsetX, p.y);
       ctx.rotate(p.rotation);
       ctx.scale(1, flipScale);
-
-      const grad = ctx.createRadialGradient(-p.size * 0.2, -p.size * 0.15, 0, 0, 0, p.size * 1.15);
-      grad.addColorStop(0, `rgba(255, 246, 250, ${(alpha * 0.95).toFixed(3)})`);
-      grad.addColorStop(0.56, `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${r}, ${Math.max(120, g - 24)}, ${Math.max(150, b - 18)}, ${(alpha * 0.7).toFixed(3)})`);
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(0, -p.size * 0.55);
-      ctx.bezierCurveTo(p.size * 0.85, -p.size * 0.95, p.size * 1.1, p.size * 0.35, 0, p.size * 0.9);
-      ctx.bezierCurveTo(-p.size * 1.1, p.size * 0.35, -p.size * 0.85, -p.size * 0.95, 0, -p.size * 0.55);
-      ctx.closePath();
-      ctx.fill();
+      ctx.drawImage(sprite, -d * 0.5, -d * 0.5, d, d);
       ctx.restore();
     }
   }
@@ -707,6 +689,12 @@ export class LivingFxEngine {
     dt: number,
     parallaxX: number
   ): void {
+    const sprite = this.glowSprite;
+    if (!sprite) return;
+
+    ctx.strokeStyle = 'rgba(255, 250, 234, 0.85)';
+    ctx.lineWidth = 0.9;
+
     for (let i = list.length - 1; i >= 0; i--) {
       const f = list[i];
       if (f.ephemeral) {
@@ -737,24 +725,15 @@ export class LivingFxEngine {
       const glow = (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(f.pulsePhase))) * lifeFade;
       if (glow <= 0.02) continue;
 
-      const gCol = Math.round(lerp(220, 248, f.warmth));
-      const bCol = Math.round(lerp(156, 214, f.warmth));
       const drawX = f.x + parallaxX;
+      const d = f.radius * 8.5;
 
-      const halo = ctx.createRadialGradient(drawX, f.y, 0, drawX, f.y, f.radius * 4.8);
-      halo.addColorStop(0, `rgba(255, ${gCol}, ${bCol}, ${(glow * 0.96).toFixed(3)})`);
-      halo.addColorStop(0.42, `rgba(255, 206, 148, ${(glow * 0.44).toFixed(3)})`);
-      halo.addColorStop(1, 'rgba(255, 186, 134, 0)');
+      ctx.save();
+      ctx.globalAlpha *= glow;
+      ctx.drawImage(sprite, drawX - d * 0.5, f.y - d * 0.5, d, d);
 
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(drawX, f.y, f.radius * 4.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (f.isSparkle && glow > 0.52) {
-        const s = f.radius * 2.5 * glow;
-        ctx.strokeStyle = `rgba(255, 250, 234, ${(glow * 0.88).toFixed(3)})`;
-        ctx.lineWidth = 0.95;
+      if (f.isSparkle && glow > 0.56) {
+        const s = f.radius * 2.4 * glow;
         ctx.beginPath();
         ctx.moveTo(drawX - s, f.y);
         ctx.lineTo(drawX + s, f.y);
@@ -762,6 +741,7 @@ export class LivingFxEngine {
         ctx.lineTo(drawX, f.y + s);
         ctx.stroke();
       }
+      ctx.restore();
     }
   }
 
@@ -775,7 +755,7 @@ export class LivingFxEngine {
         continue;
       }
       ctx.strokeStyle = `rgba(${r.color}, ${r.alpha.toFixed(3)})`;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
       ctx.stroke();

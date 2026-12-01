@@ -38,7 +38,6 @@
   height: 8.5%;
   transform: translate3d(-50%, 0, 0);
   pointer-events: none;
-  filter: blur(0.6px);
 }
 
 .steam-wisp {
@@ -61,6 +60,7 @@
   height: 10.5%;
   pointer-events: none;
   opacity: 0;
+  visibility: hidden;
 }
 
 .signal-ring {
@@ -96,7 +96,6 @@
   padding: max(1rem, env(safe-area-inset-top)) 1.25rem 0.25rem;
   transform: translate3d(0, calc(var(--finale) * 15dvh), 0)
     scale(calc(1 + var(--finale) * 0.1));
-  will-change: transform;
 }
 
 .character-stage {
@@ -107,7 +106,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  will-change: transform;
+  visibility: hidden;
 }
 
 .character-float {
@@ -115,7 +114,6 @@
   width: 100%;
   height: 92%;
   animation: gentle-float 5s ease-in-out infinite;
-  will-change: transform;
 }
 
 .scene-illustration {
@@ -126,14 +124,14 @@
   object-fit: contain;
   object-position: center bottom;
   opacity: 0;
+  visibility: hidden;
   transform: translate3d(0, 14px, 0) scale(0.95);
-  will-change: opacity, transform, filter;
 }
 
 .ground-shadow-wrap {
   width: 56%;
   opacity: 0;
-  will-change: opacity;
+  visibility: hidden;
 }
 
 .ground-shadow {
@@ -172,20 +170,21 @@
   justify-content: center;
   gap: 0.2em 0.34em;
   text-align: center;
-  font-size: clamp(1.18rem, 4.9vw, 1.48rem);
+  font-size: clamp(1.12rem, 4.6vw, 1.42rem);
   font-weight: 500;
   line-height: 1.55;
   color: #321c2c;
   opacity: 0;
+  visibility: hidden;
 
   &.is-initial {
     opacity: 1;
+    visibility: visible;
   }
 }
 
 .story-word {
   display: inline-block;
-  will-change: opacity, filter, transform;
 }
 
 .scroll-cue {
@@ -231,14 +230,13 @@
   height: 5px;
   border-radius: 50%;
   background: rgba(255, 248, 252, 0.9);
-  box-shadow: 0 0 8px rgba(42, 18, 40, 0.35);
 }
 
 @media (min-width: 600px) {
   .story-stage { width: min(100vw, 58dvh, 540px); }
   .character-stage { width: min(44dvh, 380px); height: min(44dvh, 380px); }
   .copy-stack { max-width: 390px; }
-  .story-line { font-size: clamp(1.26rem, 2.1dvh, 1.54rem); }
+  .story-line { font-size: clamp(1.18rem, 2dvh, 1.46rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {

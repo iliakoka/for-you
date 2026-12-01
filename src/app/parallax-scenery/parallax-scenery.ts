@@ -12,6 +12,15 @@ function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
 }
 
+function setLayerState(el: HTMLElement, op: number, transitioning: boolean): void {
+  const hidden = op <= 0.004;
+  el.style.visibility = hidden ? 'hidden' : 'visible';
+  if (!hidden) {
+    el.style.opacity = op.toFixed(3);
+  }
+  el.style.willChange = transitioning ? 'transform, opacity' : 'auto';
+}
+
 @Component({
   selector: 'app-parallax-scenery',
   standalone: true,
@@ -39,45 +48,59 @@ export class ParallaxScenery {
   @ViewChild('scrim2') private scrim2?: ElementRef<HTMLDivElement>;
   @ViewChild('scrim3') private scrim3?: ElementRef<HTMLDivElement>;
 
-  update(weights: SceneWeights, tiltX: number, tiltY: number): void {
+  update(weights: SceneWeights, tiltX: number, tiltY: number, isDesktop: boolean): void {
     const ops = [weights.s1, weights.s2, weights.s3, weights.s4];
     const scenePos = weights.scenePos;
 
-    // Parallax scroll drift + subtle 3D spatial tilt + rack-focus softness on transition
+    // Pure GPU opacity + translate3d/scale (ZERO animated filter: blur!)
     this.envImgs?.forEach((imgRef, i) => {
       const el = imgRef.nativeElement;
+      const op = ops[i];
+      const transitioning = op > 0.004 && op < 0.996;
+      setLayerState(el, op, transitioning);
+      if (op <= 0.004) return;
+
       const delta = scenePos - i;
-      const yShift = clamp(-delta * 26, -34, 34) - tiltY * 5;
-      const xShift = -tiltX * 9;
-      const zoom = 1.09 - ops[i] * 0.03;
-      const blur = (1 - ops[i]) * 4.5;
-      el.style.opacity = ops[i].toFixed(3);
+      const yShift = clamp(-delta * 24, -32, 32) - tiltY * 4;
+      const xShift = -tiltX * 7;
+      const zoom = 1.07 - op * 0.02;
       el.style.transform = `translate3d(${xShift.toFixed(1)}px, ${yShift.toFixed(1)}px, 0) scale(${zoom.toFixed(3)})`;
-      el.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none';
     });
 
-    this.ambientImgs?.forEach((imgRef, i) => {
-      imgRef.nativeElement.style.opacity = ops[i].toFixed(3);
-    });
-
-    if (this.scene1Fx) this.scene1Fx.nativeElement.style.opacity = ops[0].toFixed(3);
-    if (this.scene2Fx) this.scene2Fx.nativeElement.style.opacity = ops[1].toFixed(3);
-
-    if (this.scene3Fx) this.scene3Fx.nativeElement.style.opacity = ops[2].toFixed(3);
-    if (this.bloomHalo) {
-      const d3 = scenePos - 2;
-      const scale = 0.92 + ops[2] * 0.14;
-      this.bloomHalo.nativeElement.style.transform = `translate3d(calc(-50% + ${(tiltX * -10).toFixed(1)}px), ${(-d3 * 18).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+    // Only update ambient desktop backdrop on screens >= 600px
+    if (isDesktop) {
+      this.ambientImgs?.forEach((imgRef, i) => {
+        const el = imgRef.nativeElement;
+        const op = ops[i];
+        el.style.visibility = op <= 0.004 ? 'hidden' : 'visible';
+        if (op > 0.004) el.style.opacity = op.toFixed(3);
+      });
     }
 
-    if (this.scene4Fx) this.scene4Fx.nativeElement.style.opacity = ops[3].toFixed(3);
-    if (this.sunsetClouds) {
-      const rem4 = 1 - ops[3];
-      this.sunsetClouds.nativeElement.style.transform = `translate3d(${(-tiltX * 10).toFixed(1)}px, ${(rem4 * 24).toFixed(1)}px, 0)`;
+    if (this.scene1Fx) setLayerState(this.scene1Fx.nativeElement, ops[0], false);
+    if (this.scene2Fx) setLayerState(this.scene2Fx.nativeElement, ops[1], false);
+
+    if (this.scene3Fx) {
+      setLayerState(this.scene3Fx.nativeElement, ops[2], false);
+      if (ops[2] > 0.004 && this.bloomHalo) {
+        const d3 = scenePos - 2;
+        const scale = 0.92 + ops[2] * 0.12;
+        this.bloomHalo.nativeElement.style.transform =
+          `translate3d(calc(-50% + ${(tiltX * -8).toFixed(1)}px), ${(-d3 * 16).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      }
     }
 
-    if (this.scrim1) this.scrim1.nativeElement.style.opacity = ops[0].toFixed(3);
-    if (this.scrim2) this.scrim2.nativeElement.style.opacity = ops[1].toFixed(3);
-    if (this.scrim3) this.scrim3.nativeElement.style.opacity = ops[2].toFixed(3);
+    if (this.scene4Fx) {
+      setLayerState(this.scene4Fx.nativeElement, ops[3], false);
+      if (ops[3] > 0.004 && this.sunsetClouds) {
+        const rem4 = 1 - ops[3];
+        this.sunsetClouds.nativeElement.style.transform =
+          `translate3d(${(-tiltX * 8).toFixed(1)}px, ${(rem4 * 22).toFixed(1)}px, 0)`;
+      }
+    }
+
+    if (this.scrim1) setLayerState(this.scrim1.nativeElement, ops[0], false);
+    if (this.scrim2) setLayerState(this.scrim2.nativeElement, ops[1], false);
+    if (this.scrim3) setLayerState(this.scrim3.nativeElement, ops[2], false);
   }
 }

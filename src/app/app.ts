@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  NgZone,
   OnDestroy,
   QueryList,
   ViewChild,
@@ -37,7 +38,7 @@ const RAW_SCENES = [
     alt: 'Cozy bedroom scene sitting on the bed with blanket and warm tea',
     text: 'გაბრაზებულიც და სახლში ჩაკეტილიც ყველაზე საყვარელი ხარ — უბრალოდ მალე მინდა კარგად იყო',
     ink: '#321c2c',
-    textShadow: '0 1px 16px rgba(255, 244, 246, 0.78)',
+    textShadow: '0 1px 12px rgba(255, 244, 246, 0.72)',
     integratedInBg: true,
   },
   {
@@ -46,7 +47,7 @@ const RAW_SCENES = [
     alt: 'Worried phone call while sitting at a minimalist home computer setup',
     text: 'შენი ხასიათის ოდნავ ცვლილებასაც კი ჩემზე დიდი გავლენა აქვს, იმიტომ რომ შენი განწყობა ჩემთვის ყველაზე მნიშვნელოვანია',
     ink: '#fff7f2',
-    textShadow: '0 2px 18px rgba(10, 10, 16, 0.85)',
+    textShadow: '0 2px 14px rgba(10, 10, 16, 0.78)',
     integratedInBg: true,
   },
   {
@@ -55,13 +56,13 @@ const RAW_SCENES = [
     alt: 'Warm smile holding a bouquet of pink roses in a blooming garden',
     text: 'ყველაზე მეტად ის მიყვარს, თან ასეთი ჭკვიანი რომ ხარ და თან როცა იღიმი უბრალოდ ულამაზესი. ამიტომ მეტად გაიღიმე!',
     ink: '#3c1d30',
-    textShadow: '0 1px 16px rgba(255, 246, 244, 0.78)',
+    textShadow: '0 1px 12px rgba(255, 246, 244, 0.74)',
     integratedInBg: false,
   },
   {
     id: 4,
     image: 'images/scene-4.png',
-    alt: 'Holding hands surrounded by pink roses at sunset over Tbilisi',
+    alt: 'Holding hands at sunset over Tbilisi',
     text: '',
     ink: '#fff7f2',
     textShadow: 'none',
@@ -115,12 +116,16 @@ export class App implements AfterViewInit, OnDestroy {
   @ViewChildren('railDot') private railDots?: QueryList<ElementRef<HTMLSpanElement>>;
 
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly ngZone = inject(NgZone);
   private readonly fx = new LivingFxEngine();
 
   private rafId: number | null = null;
   private lastFrameTime = 0;
   private elapsed = 0;
   private reducedMotion = false;
+  private isDesktop = false;
+  private maxScroll = 1;
+  private lastThemeIdx = -1;
   private themeMetaEl: HTMLMetaElement | null = null;
 
   private targetScenePos = 0;
@@ -135,15 +140,12 @@ export class App implements AfterViewInit, OnDestroy {
   private lastDragBurst = 0;
 
   private readonly onScroll = (): void => {
-    const maxScroll = Math.max(
-      1,
-      document.documentElement.scrollHeight - window.innerHeight
-    );
-    const progress = clamp(window.scrollY / maxScroll, 0, 1);
+    const progress = clamp(window.scrollY / this.maxScroll, 0, 1);
     this.targetScenePos = progress * (this.scenes.length - 1);
   };
 
   private readonly onResize = (): void => {
+    this.measureViewport();
     if (this.backCanvas && this.frontCanvas) {
       this.fx.resize(this.backCanvas.nativeElement, this.frontCanvas.nativeElement);
     }
@@ -151,14 +153,17 @@ export class App implements AfterViewInit, OnDestroy {
   };
 
   private readonly onPointerMove = (e: PointerEvent): void => {
+    // Skip touchmove to keep native iOS scrolling completely uninterrupted
+    if (e.pointerType === 'touch') return;
+
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     this.pointerTargetX = clamp((e.clientX / w) * 2 - 1, -1, 1);
     this.pointerTargetY = clamp((e.clientY / h) * 2 - 1, -1, 1);
 
-    if (e.buttons > 0 || e.pointerType === 'touch') {
+    if (e.buttons > 0) {
       const now = performance.now();
-      if (now - this.lastDragBurst > 95) {
+      if (now - this.lastDragBurst > 110) {
         this.lastDragBurst = now;
         this.fx.burstAt(e.clientX, e.clientY, this.smoothScenePos, true);
       }
@@ -209,27 +214,33 @@ export class App implements AfterViewInit, OnDestroy {
         : false;
     this.themeMetaEl = document.querySelector('meta[name="theme-color"]');
 
-    if (this.backCanvas && this.frontCanvas) {
-      this.fx.init(
-        this.backCanvas.nativeElement,
-        this.frontCanvas.nativeElement,
-        this.reducedMotion
-      );
-    }
+    // Run all scroll, pointer, image decode, and rAF loops completely outside Angular's Zone
+    this.ngZone.runOutsideAngular(() => {
+      this.measureViewport();
+      this.preloadImages();
 
-    this.onScroll();
-    this.smoothScenePos = this.targetScenePos;
-    this.lastSmoothPos = this.targetScenePos;
-    this.applySceneFrame(0.016, 0);
+      if (this.backCanvas && this.frontCanvas) {
+        this.fx.init(
+          this.backCanvas.nativeElement,
+          this.frontCanvas.nativeElement,
+          this.reducedMotion
+        );
+      }
 
-    window.addEventListener('scroll', this.onScroll, { passive: true });
-    window.addEventListener('resize', this.onResize, { passive: true });
-    window.addEventListener('pointermove', this.onPointerMove, { passive: true });
-    window.addEventListener('pointerdown', this.onPointerDown, { passive: true });
-    window.addEventListener('pointerleave', this.onPointerLeave, { passive: true });
+      this.onScroll();
+      this.smoothScenePos = this.targetScenePos;
+      this.lastSmoothPos = this.targetScenePos;
+      this.applySceneFrame(0.016, 0);
 
-    this.lastFrameTime = performance.now();
-    this.rafId = window.requestAnimationFrame(this.tick);
+      window.addEventListener('scroll', this.onScroll, { passive: true });
+      window.addEventListener('resize', this.onResize, { passive: true });
+      window.addEventListener('pointermove', this.onPointerMove, { passive: true });
+      window.addEventListener('pointerdown', this.onPointerDown, { passive: true });
+      window.addEventListener('pointerleave', this.onPointerLeave, { passive: true });
+
+      this.lastFrameTime = performance.now();
+      this.rafId = window.requestAnimationFrame(this.tick);
+    });
   }
 
   ngOnDestroy(): void {
@@ -249,12 +260,38 @@ export class App implements AfterViewInit, OnDestroy {
     }
   }
 
+  private measureViewport(): void {
+    this.isDesktop = window.innerWidth >= 600;
+    this.maxScroll = Math.max(
+      1,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+  }
+
+  private preloadImages(): void {
+    const urls = [
+      'images/bg-scene-1.jpg',
+      'images/bg-scene-2.jpg',
+      'images/bg-scene-3.jpg',
+      'images/bg-scene-4.jpg',
+      'images/scene-3.png',
+      'images/scene-4.png',
+    ];
+    for (const url of urls) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+      img.decode?.().catch(() => {});
+    }
+  }
+
   private readonly tick = (now: number): void => {
     const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
     this.lastFrameTime = now;
     this.elapsed += dt;
 
-    const lerpRate = this.reducedMotion ? 1 : Math.min(1, dt * 11);
+    // Crisp scroll responsiveness on mobile with subtle damping
+    const lerpRate = this.reducedMotion ? 1 : Math.min(1, dt * 14);
     this.smoothScenePos = lerp(this.smoothScenePos, this.targetScenePos, lerpRate);
     if (Math.abs(this.smoothScenePos - this.targetScenePos) < 0.0004) {
       this.smoothScenePos = this.targetScenePos;
@@ -263,11 +300,11 @@ export class App implements AfterViewInit, OnDestroy {
     const scrollImpulse = this.smoothScenePos - this.lastSmoothPos;
     this.lastSmoothPos = this.smoothScenePos;
 
-    const idleX = this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.45) * 0.22;
-    const idleY = this.reducedMotion ? 0 : Math.cos(this.elapsed * 0.35) * 0.14;
+    const idleX = this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.45) * 0.18;
+    const idleY = this.reducedMotion ? 0 : Math.cos(this.elapsed * 0.35) * 0.12;
     const tiltLerp = Math.min(1, dt * 4.5);
-    this.tiltX = lerp(this.tiltX, this.pointerTargetX * 0.7 + idleX, tiltLerp);
-    this.tiltY = lerp(this.tiltY, this.pointerTargetY * 0.52 + idleY, tiltLerp);
+    this.tiltX = lerp(this.tiltX, this.pointerTargetX * 0.65 + idleX, tiltLerp);
+    this.tiltY = lerp(this.tiltY, this.pointerTargetY * 0.45 + idleY, tiltLerp);
 
     if (this.tapBounce > 0.001) {
       this.tapBounce *= Math.pow(0.015, dt);
@@ -291,11 +328,13 @@ export class App implements AfterViewInit, OnDestroy {
     const pos = this.smoothScenePos;
     const weights = this.computeWeights(pos);
 
-    if (this.themeMetaEl) {
-      this.themeMetaEl.content = THEME_COLORS[Math.round(pos)] ?? THEME_COLORS[0];
+    const activeIdx = Math.round(pos);
+    if (this.themeMetaEl && activeIdx !== this.lastThemeIdx) {
+      this.lastThemeIdx = activeIdx;
+      this.themeMetaEl.content = THEME_COLORS[activeIdx] ?? THEME_COLORS[0];
     }
 
-    this.scenery?.update(weights, this.tiltX, this.tiltY);
+    this.scenery?.update(weights, this.tiltX, this.tiltY, this.isDesktop);
     this.updateCharacters(weights);
     this.updateStoryTexts(pos);
     this.updateIndicators(pos, weights.s4);
@@ -309,57 +348,69 @@ export class App implements AfterViewInit, OnDestroy {
 
   private updateCharacters(w: SceneWeights): void {
     const ops = [w.s1, w.s2, w.s3, w.s4];
+    const hasChar = w.s3 + w.s4 > 0.004;
 
     if (this.characterTilt) {
-      const bounceScale = 1 + Math.sin(this.tapBounce * Math.PI) * 0.045;
-      const cx = this.tiltX * 7;
-      const cy = this.tiltY * 4;
-      const rotY = this.tiltX * 2.4;
-      this.characterTilt.nativeElement.style.transform =
-        `perspective(760px) translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) rotateY(${rotY.toFixed(2)}deg) scale(${bounceScale.toFixed(4)})`;
+      const el = this.characterTilt.nativeElement;
+      el.style.visibility = hasChar ? 'visible' : 'hidden';
+      if (hasChar) {
+        const bounceScale = 1 + Math.sin(this.tapBounce * Math.PI) * 0.045;
+        const cx = this.tiltX * 5;
+        const cy = this.tiltY * 3;
+        el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) scale(${bounceScale.toFixed(4)})`;
+      }
     }
 
-    // Scenes 1 & 2 are grounded inside their full-bleed environments; Scenes 3 & 4 float cleanly with rack-focus
+    // Pure GPU opacity + transform transitions (ZERO animated filter: blur or drop-shadow)
     this.sceneImgs?.forEach((imgRef, i) => {
       const scene = this.scenes[i];
       const el = imgRef.nativeElement;
       if (scene?.integratedInBg) {
+        el.style.visibility = 'hidden';
         el.style.opacity = '0';
         return;
       }
 
       const op = ops[i];
+      const hidden = op <= 0.004;
+      el.style.visibility = hidden ? 'hidden' : 'visible';
+      el.style.willChange = !hidden && op < 0.996 ? 'transform, opacity' : 'auto';
+      if (hidden) return;
+
       const delta = w.scenePos - i;
       const driftY = clamp(-delta * 16, -20, 20);
       const scale = 0.94 + 0.06 * op;
-      const blur = (1 - op) * 5.5;
       el.style.opacity = op.toFixed(3);
       el.style.transform = `translate3d(0, ${driftY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
-      el.style.filter =
-        blur > 0.15
-          ? `blur(${blur.toFixed(2)}px) drop-shadow(0 14px 22px rgba(34, 14, 34, 0.22))`
-          : 'drop-shadow(0 14px 22px rgba(34, 14, 34, 0.22))';
     });
 
-    // Show synced ground shadow only on Scenes 3 & 4
     if (this.groundShadow) {
-      this.groundShadow.nativeElement.style.opacity = clamp(w.s3 + w.s4, 0, 1).toFixed(3);
+      const gsEl = this.groundShadow.nativeElement;
+      const gsOp = clamp(w.s3 + w.s4, 0, 1);
+      gsEl.style.visibility = gsOp <= 0.004 ? 'hidden' : 'visible';
+      if (gsOp > 0.004) gsEl.style.opacity = gsOp.toFixed(3);
     }
 
-    // Track Scene 1 mug steam & Scene 2 phone signal waves with the exact background parallax
-    const bgX = -this.tiltX * 9;
-    const bgY1 = clamp(-w.scenePos * 26, -34, 34) - this.tiltY * 5;
-    const bgY2 = clamp(-(w.scenePos - 1) * 26, -34, 34) - this.tiltY * 5;
-
+    const bgX = -this.tiltX * 7;
     if (this.teaSteam) {
       const el = this.teaSteam.nativeElement;
-      el.style.opacity = (w.s1 * w.s1).toFixed(3);
-      el.style.transform = `translate3d(calc(-50% + ${bgX.toFixed(1)}px), ${bgY1.toFixed(1)}px, 0)`;
+      const op = w.s1 * w.s1;
+      el.style.visibility = op <= 0.004 ? 'hidden' : 'visible';
+      if (op > 0.004) {
+        const bgY1 = clamp(-w.scenePos * 24, -32, 32) - this.tiltY * 4;
+        el.style.opacity = op.toFixed(3);
+        el.style.transform = `translate3d(calc(-50% + ${bgX.toFixed(1)}px), ${bgY1.toFixed(1)}px, 0)`;
+      }
     }
     if (this.phoneWaves) {
       const el = this.phoneWaves.nativeElement;
-      el.style.opacity = (w.s2 * w.s2).toFixed(3);
-      el.style.transform = `translate3d(${bgX.toFixed(1)}px, ${bgY2.toFixed(1)}px, 0)`;
+      const op = w.s2 * w.s2;
+      el.style.visibility = op <= 0.004 ? 'hidden' : 'visible';
+      if (op > 0.004) {
+        const bgY2 = clamp(-(w.scenePos - 1) * 24, -32, 32) - this.tiltY * 4;
+        el.style.opacity = op.toFixed(3);
+        el.style.transform = `translate3d(${bgX.toFixed(1)}px, ${bgY2.toFixed(1)}px, 0)`;
+      }
     }
   }
 
@@ -368,6 +419,7 @@ export class App implements AfterViewInit, OnDestroy {
       const scene = this.scenes[i];
       const el = textRef.nativeElement;
       if (!scene || scene.words.length === 0) {
+        el.style.visibility = 'hidden';
         el.style.opacity = '0';
         el.setAttribute('aria-hidden', 'true');
         return;
@@ -376,22 +428,30 @@ export class App implements AfterViewInit, OnDestroy {
       const delta = pos - i;
       const dist = Math.abs(delta);
       const lineVis = 1 - smoothstep(0.18, 0.56, dist);
+      const hidden = lineVis <= 0.004;
+
+      el.style.visibility = hidden ? 'hidden' : 'visible';
+      el.setAttribute('aria-hidden', lineVis < 0.25 ? 'true' : 'false');
+      if (hidden) {
+        el.style.opacity = '0';
+        return;
+      }
+
       el.style.opacity = lineVis.toFixed(3);
       el.style.color = scene.ink;
       el.style.textShadow = scene.textShadow;
-      el.setAttribute('aria-hidden', lineVis < 0.25 ? 'true' : 'false');
 
+      // Pure GPU staggered opacity + translate3d + subtle scale (ZERO blur passes!)
       const wordEls = el.children;
       const total = wordEls.length;
       for (let w = 0; w < total; w++) {
         const span = wordEls[w] as HTMLElement;
-        const stagger = total > 1 ? (w / (total - 1)) * 0.24 : 0;
+        const stagger = total > 1 ? (w / (total - 1)) * 0.22 : 0;
         const wordVis = clamp((lineVis - stagger) / (1 - stagger * 0.85), 0, 1);
-        const blurPx = (1 - wordVis) * 8;
-        const shiftY = delta < 0 ? (1 - wordVis) * 16 : -(1 - wordVis) * 12;
+        const shiftY = delta < 0 ? (1 - wordVis) * 14 : -(1 - wordVis) * 10;
+        const sc = 0.96 + 0.04 * wordVis;
         span.style.opacity = wordVis.toFixed(3);
-        span.style.filter = blurPx > 0.08 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
-        span.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0)`;
+        span.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
       }
     });
   }
@@ -400,8 +460,11 @@ export class App implements AfterViewInit, OnDestroy {
     if (this.scrollCue) {
       const fade = 1 - smoothstep(0.012, 0.13, pos);
       const el = this.scrollCue.nativeElement;
-      el.style.opacity = fade.toFixed(3);
-      el.style.setProperty('--cue-y', `${((1 - fade) * 10).toFixed(1)}px`);
+      el.style.visibility = fade <= 0.004 ? 'hidden' : 'visible';
+      if (fade > 0.004) {
+        el.style.opacity = fade.toFixed(3);
+        el.style.setProperty('--cue-y', `${((1 - fade) * 10).toFixed(1)}px`);
+      }
     }
 
     if (this.progressRail) {

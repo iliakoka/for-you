@@ -6,25 +6,9 @@
   overflow: hidden;
 }
 
+/* Hidden on mobile so Safari doesn't composite 4 invisible full-screen blurred layers */
 .ambient-backdrop {
-  position: absolute;
-  inset: -10%;
-  filter: blur(34px) saturate(1.12) brightness(0.74);
-  transform: scale(1.06);
-}
-
-.ambient-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  will-change: opacity;
-
-  &.is-initial {
-    opacity: 1;
-  }
+  display: none;
 }
 
 .env-frame {
@@ -43,8 +27,8 @@
   object-fit: cover;
   object-position: center 46%;
   opacity: 0;
-  transform: scale(1.06);
-  will-change: opacity, transform, filter;
+  visibility: hidden;
+  transform: translate3d(0, 0, 0) scale(1.05);
 
   &.is-grounded {
     object-position: center center;
@@ -52,6 +36,7 @@
 
   &.is-initial {
     opacity: 1;
+    visibility: visible;
   }
 }
 
@@ -59,11 +44,12 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  will-change: opacity;
+  visibility: hidden;
 }
 
 .fx-scene-1 {
   opacity: 1;
+  visibility: visible;
 }
 
 .lamp-pulse {
@@ -73,8 +59,7 @@
   width: 56%;
   height: 36%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 150, 0.36) 0%, rgba(255, 188, 122, 0.14) 48%, transparent 74%);
-  mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 218, 158, 0.28) 0%, rgba(255, 192, 128, 0.1) 48%, transparent 74%);
   animation: lamp-breathe 5.2s ease-in-out infinite;
 }
 
@@ -85,8 +70,7 @@
   width: 56%;
   height: 36%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 206, 146, 0.22) 0%, rgba(186, 204, 248, 0.08) 54%, transparent 76%);
-  mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 208, 152, 0.18) 0%, rgba(186, 204, 248, 0.06) 54%, transparent 76%);
   animation: lamp-breathe 6s ease-in-out infinite;
 }
 
@@ -97,16 +81,13 @@
   width: 88%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 246, 236, 0.56) 0%, rgba(255, 206, 224, 0.28) 42%, transparent 72%);
-  mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 248, 240, 0.42) 0%, rgba(255, 212, 228, 0.2) 44%, transparent 72%);
   transform: translate3d(-50%, 0, 0);
-  will-change: transform;
 }
 
 .sunset-clouds {
   position: absolute;
   inset: 0;
-  will-change: transform;
 }
 
 .cloud-wisp {
@@ -133,11 +114,12 @@
   bottom: 0;
   height: 44%;
   opacity: 0;
-  will-change: opacity;
+  visibility: hidden;
 }
 
 .scrim-1 {
   opacity: 1;
+  visibility: visible;
   background: linear-gradient(180deg, rgba(242, 224, 230, 0) 0%, rgba(240, 220, 228, 0.56) 46%, rgba(236, 214, 222, 0.86) 100%);
 }
 
@@ -150,9 +132,32 @@
 }
 
 @media (min-width: 600px) {
+  .ambient-backdrop {
+    display: block;
+    position: absolute;
+    inset: -10%;
+    filter: blur(28px) brightness(0.74);
+    transform: scale(1.06);
+  }
+
+  .ambient-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    visibility: hidden;
+
+    &.is-initial {
+      opacity: 1;
+      visibility: visible;
+    }
+  }
+
   .env-frame {
     width: min(100vw, 58dvh, 540px);
-    box-shadow: 0 0 80px rgba(18, 10, 28, 0.45);
+    box-shadow: 0 0 60px rgba(18, 10, 28, 0.4);
   }
 }
 
