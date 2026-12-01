@@ -1,0 +1,225 @@
+<!-- Scene 1: Cozy indoors — warm lamp glow + translucent rainy twilight window -->
+<div class="scene-bg scene-1-bg" #scene1Layer aria-hidden="true">
+  <div class="lamp-glow"></div>
+
+  <div class="window-anchor">
+    <div class="window-parallax" #windowGroup>
+      <svg class="cozy-window" viewBox="0 0 260 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="windowGlass" x1="130" y1="16" x2="130" y2="296" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#c3b6d9" stop-opacity="0.46" />
+            <stop offset="58%" stop-color="#d8c7df" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#f0dce4" stop-opacity="0.22" />
+          </linearGradient>
+          <linearGradient id="mistGrad" x1="130" y1="220" x2="130" y2="296" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+            <stop offset="100%" stop-color="#fff4f7" stop-opacity="0.46" />
+          </linearGradient>
+          <clipPath id="paneClip">
+            <path d="M24 134 C24 62 70 20 130 20 C190 20 236 62 236 134 V292 H24 Z" />
+          </clipPath>
+        </defs>
+
+        <!-- Translucent twilight window glass -->
+        <path
+          d="M24 134 C24 62 70 20 130 20 C190 20 236 62 236 134 V292 H24 Z"
+          fill="url(#windowGlass)"
+        />
+
+        <!-- Gentle animated rain streaks & twilight mist clipped to glass -->
+        <g clip-path="url(#paneClip)">
+          @for (drop of rainDrops; track $index) {
+            <line
+              class="rain-streak"
+              [attr.x1]="drop.x"
+              [attr.y1]="drop.y"
+              [attr.x2]="drop.x - 9"
+              [attr.y2]="drop.y + drop.len"
+              stroke="rgba(255, 252, 255, 0.72)"
+              stroke-width="1.35"
+              stroke-linecap="round"
+              [style.animation-delay]="drop.delay"
+              [style.animation-duration]="drop.duration"
+              [style.opacity]="drop.opacity"
+            />
+          }
+          <rect class="window-mist" x="16" y="218" width="228" height="82" fill="url(#mistGrad)" />
+        </g>
+
+        <!-- Slender translucent window frame & mullions -->
+        <path
+          d="M24 134 C24 62 70 20 130 20 C190 20 236 62 236 134 V292 H24 Z"
+          stroke="rgba(255, 255, 255, 0.58)"
+          stroke-width="3"
+        />
+        <line x1="130" y1="20" x2="130" y2="292" stroke="rgba(255, 255, 255, 0.45)" stroke-width="2" />
+        <line x1="24" y1="156" x2="236" y2="156" stroke="rgba(255, 255, 255, 0.45)" stroke-width="2" />
+        <rect x="12" y="292" width="236" height="9" rx="4.5" fill="rgba(255, 255, 255, 0.55)" />
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- Scene 2: Evening phone call — layered night city bokeh -->
+<div class="scene-bg scene-2-bg" #scene2Layer aria-hidden="true">
+  <div class="bokeh-plane bokeh-far" #bokehFar>
+    @for (orb of farBokeh; track $index) {
+      <span
+        class="bokeh-orb"
+        [style.left]="orb.left"
+        [style.top]="orb.top"
+        [style.width.px]="orb.size"
+        [style.height.px]="orb.size"
+        [style.background]="orb.color"
+        [style.animation-duration]="orb.duration"
+        [style.animation-delay]="orb.delay"
+      ></span>
+    }
+  </div>
+
+  <div class="bokeh-plane bokeh-near" #bokehNear>
+    @for (orb of nearBokeh; track $index) {
+      <span
+        class="bokeh-orb is-near"
+        [style.left]="orb.left"
+        [style.top]="orb.top"
+        [style.width.px]="orb.size"
+        [style.height.px]="orb.size"
+        [style.background]="orb.color"
+        [style.animation-duration]="orb.duration"
+        [style.animation-delay]="orb.delay"
+      ></span>
+    }
+  </div>
+</div>
+
+<!-- Scene 3: Blooming rose-cream halo behind her -->
+<div class="scene-bg scene-3-bg" #scene3Layer aria-hidden="true">
+  <div class="halo-anchor">
+    <div class="bloom-halo" #bloomHalo></div>
+  </div>
+</div>
+
+<!-- Scene 4: GTA 6 Sunset — pastel clouds, low glowing sun & Tbilisi Mtatsminda TV tower skyline -->
+<div class="scene-bg scene-4-bg" #scene4Layer aria-hidden="true">
+  <!-- Slow-drifting pastel clouds -->
+  <div class="sunset-clouds" #sunsetClouds>
+    <svg class="cloud-band cloud-band-a" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMin slice">
+      <defs>
+        <linearGradient id="cloudGradA" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffd5c8" stop-opacity="0.42" />
+          <stop offset="100%" stop-color="#e879a4" stop-opacity="0.06" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M60 118 Q130 82 215 96 Q285 68 370 92 Q435 84 480 114 Q395 130 245 128 Q135 132 60 118 Z"
+        fill="url(#cloudGradA)"
+      />
+      <path
+        d="M680 94 Q760 54 865 72 Q948 48 1040 76 Q1115 72 1165 102 Q1050 118 890 116 Q765 118 680 94 Z"
+        fill="url(#cloudGradA)"
+      />
+    </svg>
+
+    <svg class="cloud-band cloud-band-b" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMin slice">
+      <defs>
+        <linearGradient id="cloudGradB" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffe4b8" stop-opacity="0.34" />
+          <stop offset="100%" stop-color="#f28c9c" stop-opacity="0.04" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M280 162 Q370 132 465 144 Q545 122 630 148 Q695 145 745 166 Q615 178 485 176 Q360 178 280 162 Z"
+        fill="url(#cloudGradB)"
+      />
+      <path
+        d="M840 168 Q920 144 1015 154 Q1090 138 1170 160 Q1115 178 995 178 Q900 180 840 168 Z"
+        fill="url(#cloudGradB)"
+      />
+    </svg>
+  </div>
+
+  <!-- Glowing setting sun resting low on the horizon -->
+  <div class="sunset-sun" #sunsetSun>
+    <div class="sun-corona"></div>
+    <div class="sun-disc"></div>
+  </div>
+
+  <!-- Far parallax skyline: Mtatsminda mountain ridge & iconic Tbilisi TV Tower -->
+  <div class="skyline-layer skyline-far" #skylineFar>
+    <svg class="skyline-svg" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <linearGradient id="farHillGrad" x1="0" y1="120" x2="0" y2="320" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#5d2d6f" stop-opacity="0.72" />
+          <stop offset="55%" stop-color="#6e336d" stop-opacity="0.62" />
+          <stop offset="100%" stop-color="#7c3e68" stop-opacity="0.38" />
+        </linearGradient>
+        <linearGradient id="towerGrad" x1="0" y1="42" x2="0" y2="188" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#4e245e" stop-opacity="0.88" />
+          <stop offset="100%" stop-color="#5d2d6f" stop-opacity="0.82" />
+        </linearGradient>
+      </defs>
+
+      <!-- Iconic Mtatsminda Tbilisi TV Tower perched on the ridge (visible on both mobile & desktop) -->
+      <g class="mtatsminda-tower" transform="translate(674, 24)">
+        <!-- Upper antenna mast & spire -->
+        <line x1="34" y1="6" x2="34" y2="66" stroke="url(#towerGrad)" stroke-width="2.2" stroke-linecap="round" />
+        <line x1="27" y1="30" x2="41" y2="30" stroke="url(#towerGrad)" stroke-width="1.6" />
+        <line x1="25" y1="45" x2="43" y2="45" stroke="url(#towerGrad)" stroke-width="1.9" />
+
+        <!-- Signature upper observation pod / gallery -->
+        <path d="M21 64 H47 L50 74 H18 Z" fill="url(#towerGrad)" />
+        <rect x="24" y="57" width="20" height="7" rx="1.6" fill="url(#towerGrad)" />
+
+        <!-- Signature angled tripod legs & central core -->
+        <line x1="34" y1="73" x2="34" y2="164" stroke="url(#towerGrad)" stroke-width="3.4" />
+        <line x1="31" y1="74" x2="8" y2="164" stroke="url(#towerGrad)" stroke-width="3.2" />
+        <line x1="37" y1="74" x2="60" y2="164" stroke="url(#towerGrad)" stroke-width="3.2" />
+        <!-- Cross braces -->
+        <line x1="21" y1="112" x2="47" y2="112" stroke="url(#towerGrad)" stroke-width="1.9" />
+        <line x1="15" y1="138" x2="53" y2="138" stroke="url(#towerGrad)" stroke-width="1.9" />
+
+        <!-- Delicate glowing twilight tower lights -->
+        <circle class="tower-beacon" cx="34" cy="6" r="2.8" fill="#ffe0f2" />
+        <circle class="tower-beacon is-soft" cx="34" cy="68" r="2.3" fill="#ffe8be" />
+      </g>
+
+      <!-- Sweeping Mtatsminda mountain ridge peaking under the tower -->
+      <path
+        d="M0 232 Q160 218 320 226 Q465 234 575 204 Q662 178 720 176 Q810 176 920 202 Q1065 224 1200 212 V320 H0 Z"
+        fill="url(#farHillGrad)"
+      />
+    </svg>
+  </div>
+
+  <!-- Near parallax skyline: Old Tbilisi hillside silhouette + warm twilight city lights -->
+  <div class="skyline-layer skyline-near" #skylineNear>
+    <svg class="skyline-svg" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <linearGradient id="nearHillGrad" x1="0" y1="210" x2="0" y2="320" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#482058" stop-opacity="0.54" />
+          <stop offset="65%" stop-color="#5d2d62" stop-opacity="0.34" />
+          <stop offset="100%" stop-color="#7c3e68" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+
+      <!-- Minimalist Old Tbilisi foothills, Narikala ridge & subtle rooftop hints -->
+      <path
+        d="M0 264 Q120 250 225 256 L244 246 L264 254 Q345 244 430 250 L452 241 L474 249 Q575 246 668 258 Q770 264 872 248 L898 242 L922 250 Q1055 258 1200 246 V320 H0 Z"
+        fill="url(#nearHillGrad)"
+      />
+
+      <!-- Warm pinpoint evening city lights along the foothills -->
+      @for (pt of cityLights; track $index) {
+        <circle
+          class="city-light"
+          [attr.cx]="pt.cx"
+          [attr.cy]="pt.cy"
+          [attr.r]="pt.r"
+          fill="#ffe4b5"
+          [style.animation-delay]="pt.delay"
+        />
+      }
+    </svg>
+  </div>
+</div>

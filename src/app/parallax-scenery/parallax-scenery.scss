@@ -1,0 +1,227 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.scene-bg {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.scene-1-bg {
+  opacity: 1;
+}
+
+/* Scene 1: Cozy indoor window & warm lamp */
+.lamp-glow {
+  position: absolute;
+  top: -8%;
+  right: -10%;
+  width: min(76vw, 440px);
+  height: min(76vw, 440px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 228, 186, 0.56) 0%,
+    rgba(255, 212, 178, 0.22) 45%,
+    transparent 74%
+  );
+  animation: lamp-breathe 6.5s ease-in-out infinite;
+}
+
+.window-anchor {
+  position: absolute;
+  top: 7dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(68vw, 34dvh, 270px);
+}
+
+.window-parallax {
+  will-change: transform;
+}
+
+.cozy-window {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 10px 26px rgba(124, 96, 138, 0.1));
+}
+
+.rain-streak {
+  animation: rain-fall 2.6s linear infinite;
+}
+
+.window-mist {
+  animation: mist-drift 7s ease-in-out infinite alternate;
+}
+
+/* Scene 2: Layered night city bokeh */
+.bokeh-plane {
+  position: absolute;
+  inset: -6%;
+  will-change: transform;
+}
+
+.bokeh-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(14px);
+  animation: bokeh-float 8.5s ease-in-out infinite;
+
+  &.is-near {
+    filter: blur(7px);
+  }
+}
+
+/* Scene 3: Soft blooming floral halo */
+.halo-anchor {
+  position: absolute;
+  top: 30dvh;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.bloom-halo {
+  width: min(86vw, 52dvh, 420px);
+  height: min(86vw, 52dvh, 420px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 246, 250, 0.72) 0%,
+    rgba(255, 210, 228, 0.42) 38%,
+    rgba(249, 178, 206, 0.16) 62%,
+    transparent 76%
+  );
+  will-change: transform;
+}
+
+/* Scene 4: GTA 6 Sunset, clouds, sun & Tbilisi skyline */
+.sunset-clouds {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.cloud-band {
+  position: absolute;
+  top: 4dvh;
+  left: -12%;
+  width: 124%;
+  height: auto;
+  max-height: 36dvh;
+}
+
+.cloud-band-a {
+  animation: cloud-drift-a 32s ease-in-out infinite alternate;
+}
+
+.cloud-band-b {
+  top: 10dvh;
+  animation: cloud-drift-b 38s ease-in-out infinite alternate;
+}
+
+.sunset-sun {
+  position: absolute;
+  left: 50%;
+  bottom: 29dvh;
+  width: min(64vw, 38dvh, 330px);
+  height: min(64vw, 38dvh, 330px);
+  transform: translate3d(-50%, 46px, 0) scale(0.88);
+  will-change: transform;
+}
+
+.sun-corona {
+  position: absolute;
+  inset: -44%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 236, 186, 0.78) 0%,
+    rgba(255, 178, 146, 0.38) 38%,
+    rgba(232, 111, 154, 0.14) 62%,
+    transparent 76%
+  );
+}
+
+.sun-disc {
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff6d6 0%, #ffd596 58%, #ffaa80 100%);
+  box-shadow: 0 0 48px rgba(255, 226, 164, 0.72);
+  opacity: 0.92;
+}
+
+.skyline-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44dvh;
+  will-change: transform;
+}
+
+.skyline-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tower-beacon {
+  animation: beacon-pulse 2.6s ease-in-out infinite;
+
+  &.is-soft {
+    animation-delay: -1.1s;
+  }
+}
+
+.city-light {
+  animation: light-twinkle 3.8s ease-in-out infinite;
+}
+
+/* Desktop framing: align Scenes 1 & 3 backdrops behind the left character column */
+@media (min-width: 900px) {
+  .window-anchor {
+    top: 18dvh;
+    left: calc(50% - min(252px, 23vw));
+    width: min(26vw, 44dvh, 330px);
+  }
+
+  .halo-anchor {
+    top: 50dvh;
+    left: calc(50% - min(252px, 23vw));
+  }
+
+  .bloom-halo {
+    width: min(46vw, 66dvh, 520px);
+    height: min(46vw, 66dvh, 520px);
+  }
+
+  .sunset-sun {
+    bottom: 20dvh;
+    width: min(36vw, 46dvh, 400px);
+    height: min(36vw, 46dvh, 400px);
+  }
+
+  .skyline-layer {
+    height: 48dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp-glow,
+  .rain-streak,
+  .window-mist,
+  .bokeh-orb,
+  .cloud-band-a,
+  .cloud-band-b,
+  .tower-beacon,
+  .city-light {
+    animation: none;
+  }
+}

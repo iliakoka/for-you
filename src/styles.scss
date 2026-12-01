@@ -1,1 +1,186 @@
-/* You can add global styles to this file, and also import other style files */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #ece6f2;
+  overscroll-behavior-y: none;
+}
+
+body {
+  min-height: 100dvh;
+  font-family: 'Noto Serif Georgian', Georgia, serif;
+  color: #3a2636;
+  background-color: #ece6f2;
+  overflow-x: hidden;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@keyframes gentle-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@keyframes shadow-breathe {
+  0%,
+  100% {
+    transform: scaleX(1) scaleY(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scaleX(0.88) scaleY(0.86);
+    opacity: 0.58;
+  }
+}
+
+@keyframes cue-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.75);
+    opacity: 0.38;
+  }
+  50% {
+    transform: scaleY(1.1);
+    opacity: 0.85;
+  }
+}
+
+@keyframes lamp-breathe {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes rain-fall {
+  0% {
+    transform: translate3d(16px, -36px, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate3d(-24px, 148px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes mist-drift {
+  0% {
+    transform: translateX(-8px);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateX(8px);
+    opacity: 0.96;
+  }
+}
+
+@keyframes bokeh-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(8px, -14px, 0) scale(1.1);
+    opacity: 0.95;
+  }
+}
+
+@keyframes cloud-drift-a {
+  0% {
+    transform: translate3d(-3%, 0, 0);
+  }
+  100% {
+    transform: translate3d(3%, 0, 0);
+  }
+}
+
+@keyframes cloud-drift-b {
+  0% {
+    transform: translate3d(3.5%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-3.5%, 0, 0);
+  }
+}
+
+@keyframes beacon-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes light-twinkle {
+  0%,
+  100% {
+    opacity: 0.32;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes steam-rise {
+  0% {
+    transform: translate3d(0, 4px, 0) scaleX(0.82) scaleY(0.75);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.78;
+  }
+  65% {
+    transform: translate3d(3px, -14px, 0) scaleX(1.06) scaleY(1.04);
+    opacity: 0.46;
+  }
+  100% {
+    transform: translate3d(-2px, -30px, 0) scaleX(1.18) scaleY(1.12);
+    opacity: 0;
+  }
+}
+
+@keyframes phone-wave {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.55);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(-16px, -6px, 0) scale(1.42);
+    opacity: 0;
+  }
+}
