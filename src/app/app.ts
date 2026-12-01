@@ -12,95 +12,69 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ParallaxScenery } from './parallax-scenery/parallax-scenery';
+import { LivingFxEngine, SceneWeights } from './living-fx';
 
 export interface StoryScene {
   id: number;
   image: string;
   alt: string;
   text: string;
+  words: string[];
+  ink: string;
+  textShadow: string;
+  /** True when the character is rendered grounded inside the full-bleed scene backdrop */
+  integratedInBg: boolean;
 }
 
 /**
  * Editable Georgian story copy & relative scene image paths.
  * Keep image paths relative (no leading slash) for GitHub Pages subpath hosting.
  */
-export const scenes: StoryScene[] = [
+const RAW_SCENES = [
   {
     id: 1,
     image: 'images/scene-1.png',
-    alt: 'Cozy indoor scene with blanket and warm tea',
-    text: 'გაბრაზებულიც ყველაზე საყვარელი ხარ',
+    alt: 'Cozy bedroom scene sitting on the bed with blanket and warm tea',
+    text: 'გაბრაზებულიც და სახლში ჩაკეტილიც ყველაზე საყვარელი ხარ — უბრალოდ მალე მინდა კარგად იყო',
+    ink: '#321c2c',
+    textShadow: '0 1px 16px rgba(255, 244, 246, 0.78)',
+    integratedInBg: true,
   },
   {
     id: 2,
     image: 'images/scene-2.png',
-    alt: 'Concerned phone call under evening city lights',
-    text: 'შენი ოდნავი ხასიათის ცვლილებასაც ჩემზე დიდი გავლენა აქვს',
+    alt: 'Worried phone call while sitting at a minimalist home computer setup',
+    text: 'შენი ხასიათის ოდნავ ცვლილებასაც კი ჩემზე დიდი გავლენა აქვს, იმიტომ რომ შენი განწყობა ჩემთვის ყველაზე მნიშვნელოვანია',
+    ink: '#fff7f2',
+    textShadow: '0 2px 18px rgba(10, 10, 16, 0.85)',
+    integratedInBg: true,
   },
   {
     id: 3,
     image: 'images/scene-3.png',
-    alt: 'Warm smile holding a bouquet of pink flowers',
-    text: 'თან ძალიან ჭკვიანი ხარ, თან როცა იღიმი — უბრალოდ ულამაზესი',
+    alt: 'Warm smile holding a bouquet of pink roses in a blooming garden',
+    text: 'ყველაზე მეტად ის მიყვარს, თან ასეთი ჭკვიანი რომ ხარ და თან როცა იღიმი უბრალოდ ულამაზესი. ამიტომ მეტად გაიღიმე!',
+    ink: '#3c1d30',
+    textShadow: '0 1px 16px rgba(255, 246, 244, 0.78)',
+    integratedInBg: false,
   },
   {
     id: 4,
     image: 'images/scene-4.png',
-    alt: 'Holding hands surrounded by pink flowers at sunset over Tbilisi',
+    alt: 'Holding hands surrounded by pink roses at sunset over Tbilisi',
     text: '',
+    ink: '#fff7f2',
+    textShadow: 'none',
+    integratedInBg: false,
   },
 ];
 
-type Rgb = readonly [number, number, number];
+export const scenes: StoryScene[] = RAW_SCENES.map((s) => ({
+  ...s,
+  words: s.text ? s.text.split(' ') : [],
+}));
 
-// 4-stop vertical background gradients for Scenes 1 -> 4
-const BG_PALETTES: readonly (readonly [Rgb, Rgb, Rgb, Rgb])[] = [
-  // Scene 1: Soft, quiet dusk-lavender & pale blush (#ece6f2 -> #f5e9ee)
-  [
-    [236, 230, 242],
-    [239, 231, 241],
-    [242, 232, 240],
-    [245, 233, 238],
-  ],
-  // Scene 2: Warm blush pink (#f7dce6 -> #fbe8ef)
-  [
-    [247, 220, 230],
-    [248, 224, 233],
-    [250, 228, 236],
-    [251, 232, 239],
-  ],
-  // Scene 3: Richer rose pink (#f9c6d8 -> #fde2e8)
-  [
-    [249, 198, 216],
-    [250, 207, 220],
-    [252, 216, 226],
-    [253, 226, 232],
-  ],
-  // Scene 4: GTA 6 Pastel Sunset (#6a3b7c -> #e86f9a -> #ff9a76 -> #ffd08a)
-  [
-    [106, 59, 124],
-    [232, 111, 154],
-    [255, 154, 118],
-    [255, 208, 138],
-  ],
-];
-
-interface Petal {
-  x: number;
-  y: number;
-  size: number;
-  speedY: number;
-  driftX: number;
-  swayAmp: number;
-  swayFreq: number;
-  phase: number;
-  rotation: number;
-  rotSpeed: number;
-  flipPhase: number;
-  flipSpeed: number;
-  tint: number;
-  alpha: number;
-}
+const THEME_COLORS = ['#47384d', '#1b1b22', '#f4cdd8', '#6a3b7c'];
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
@@ -115,13 +89,6 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function lerpRgb(a: Rgb, b: Rgb, t: number): string {
-  const r = Math.round(lerp(a[0], b[0], t));
-  const g = Math.round(lerp(a[1], b[1], t));
-  const bl = Math.round(lerp(a[2], b[2], t));
-  return `rgb(${r}, ${g}, ${bl})`;
-}
-
 @Component({
   selector: 'app-root',
   imports: [ParallaxScenery],
@@ -131,46 +98,104 @@ function lerpRgb(a: Rgb, b: Rgb, t: number): string {
 })
 export class App implements AfterViewInit, OnDestroy {
   readonly scenes = scenes;
-  readonly scrollCueText = 'ნელა ჩამოსქროლე';
+  readonly scrollCueText = 'ჩამოსქროლე';
 
-  @ViewChild('bgLayer') private bgLayer?: ElementRef<HTMLDivElement>;
   @ViewChild('scenery') private scenery?: ParallaxScenery;
   @ViewChild('storyStage') private storyStage?: ElementRef<HTMLDivElement>;
+  @ViewChild('characterTilt') private characterTilt?: ElementRef<HTMLDivElement>;
+  @ViewChild('groundShadow') private groundShadow?: ElementRef<HTMLDivElement>;
   @ViewChild('teaSteam') private teaSteam?: ElementRef<HTMLDivElement>;
   @ViewChild('phoneWaves') private phoneWaves?: ElementRef<HTMLDivElement>;
   @ViewChild('scrollCue') private scrollCue?: ElementRef<HTMLDivElement>;
-  @ViewChild('petalBackCanvas') private petalBackCanvas?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('petalFrontCanvas') private petalFrontCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('progressRail') private progressRail?: ElementRef<HTMLDivElement>;
+  @ViewChild('backCanvas') private backCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('frontCanvas') private frontCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChildren('sceneImg') private sceneImgs?: QueryList<ElementRef<HTMLImageElement>>;
   @ViewChildren('sceneText') private sceneTexts?: QueryList<ElementRef<HTMLParagraphElement>>;
+  @ViewChildren('railDot') private railDots?: QueryList<ElementRef<HTMLSpanElement>>;
 
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private scrollRafId: number | null = null;
-  private petalRafId: number | null = null;
-  private backPetals: Petal[] = [];
-  private frontPetals: Petal[] = [];
-  private petalOpacity = 0;
-  private sunsetFactor = 0;
-  private lastScenePos = 0;
-  private scrollParallaxDelta = 0;
-  private canvasW = 0;
-  private canvasH = 0;
+  private readonly fx = new LivingFxEngine();
+
+  private rafId: number | null = null;
   private lastFrameTime = 0;
+  private elapsed = 0;
   private reducedMotion = false;
   private themeMetaEl: HTMLMetaElement | null = null;
 
+  private targetScenePos = 0;
+  private smoothScenePos = 0;
+  private lastSmoothPos = 0;
+
+  private pointerTargetX = 0;
+  private pointerTargetY = 0;
+  private tiltX = 0;
+  private tiltY = 0;
+  private tapBounce = 0;
+  private lastDragBurst = 0;
+
   private readonly onScroll = (): void => {
-    if (this.scrollRafId === null) {
-      this.scrollRafId = window.requestAnimationFrame(() => {
-        this.scrollRafId = null;
-        this.syncToScroll();
-      });
-    }
+    const maxScroll = Math.max(
+      1,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const progress = clamp(window.scrollY / maxScroll, 0, 1);
+    this.targetScenePos = progress * (this.scenes.length - 1);
   };
 
   private readonly onResize = (): void => {
-    this.resizeCanvases();
-    this.syncToScroll();
+    if (this.backCanvas && this.frontCanvas) {
+      this.fx.resize(this.backCanvas.nativeElement, this.frontCanvas.nativeElement);
+    }
+    this.onScroll();
+  };
+
+  private readonly onPointerMove = (e: PointerEvent): void => {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.pointerTargetX = clamp((e.clientX / w) * 2 - 1, -1, 1);
+    this.pointerTargetY = clamp((e.clientY / h) * 2 - 1, -1, 1);
+
+    if (e.buttons > 0 || e.pointerType === 'touch') {
+      const now = performance.now();
+      if (now - this.lastDragBurst > 95) {
+        this.lastDragBurst = now;
+        this.fx.burstAt(e.clientX, e.clientY, this.smoothScenePos, true);
+      }
+    }
+  };
+
+  private readonly onPointerDown = (e: PointerEvent): void => {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.pointerTargetX = clamp((e.clientX / w) * 2 - 1, -1, 1);
+    this.pointerTargetY = clamp((e.clientY / h) * 2 - 1, -1, 1);
+    this.fx.burstAt(e.clientX, e.clientY, this.smoothScenePos, false);
+
+    if (this.characterTilt && this.smoothScenePos > 1.5) {
+      const rect = this.characterTilt.nativeElement.getBoundingClientRect();
+      const nearChar =
+        e.clientX >= rect.left - 30 &&
+        e.clientX <= rect.right + 30 &&
+        e.clientY >= rect.top - 20 &&
+        e.clientY <= rect.bottom + 20;
+      if (nearChar) {
+        this.tapBounce = 1;
+        if (this.smoothScenePos > 2.4) {
+          this.fx.burstAt(
+            rect.left + rect.width * 0.5,
+            rect.top + rect.height * 0.54,
+            this.smoothScenePos,
+            false
+          );
+        }
+      }
+    }
+  };
+
+  private readonly onPointerLeave = (): void => {
+    this.pointerTargetX = 0;
+    this.pointerTargetY = 0;
   };
 
   ngAfterViewInit(): void {
@@ -184,12 +209,27 @@ export class App implements AfterViewInit, OnDestroy {
         : false;
     this.themeMetaEl = document.querySelector('meta[name="theme-color"]');
 
-    this.resizeCanvases();
-    this.initPetals();
-    this.syncToScroll();
+    if (this.backCanvas && this.frontCanvas) {
+      this.fx.init(
+        this.backCanvas.nativeElement,
+        this.frontCanvas.nativeElement,
+        this.reducedMotion
+      );
+    }
+
+    this.onScroll();
+    this.smoothScenePos = this.targetScenePos;
+    this.lastSmoothPos = this.targetScenePos;
+    this.applySceneFrame(0.016, 0);
 
     window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('resize', this.onResize, { passive: true });
+    window.addEventListener('pointermove', this.onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', this.onPointerDown, { passive: true });
+    window.addEventListener('pointerleave', this.onPointerLeave, { passive: true });
+
+    this.lastFrameTime = performance.now();
+    this.rafId = window.requestAnimationFrame(this.tick);
   }
 
   ngOnDestroy(): void {
@@ -199,336 +239,180 @@ export class App implements AfterViewInit, OnDestroy {
 
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointerleave', this.onPointerLeave);
 
-    if (this.scrollRafId !== null) {
-      window.cancelAnimationFrame(this.scrollRafId);
-      this.scrollRafId = null;
-    }
-    if (this.petalRafId !== null) {
-      window.cancelAnimationFrame(this.petalRafId);
-      this.petalRafId = null;
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
     }
   }
 
-  private syncToScroll(): void {
-    const maxScroll = Math.max(
-      1,
-      document.documentElement.scrollHeight - window.innerHeight
-    );
-    const progress = clamp(window.scrollY / maxScroll, 0, 1);
-    const scenePos = progress * (this.scenes.length - 1); // 0..3
+  private readonly tick = (now: number): void => {
+    const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+    this.lastFrameTime = now;
+    this.elapsed += dt;
 
-    this.scrollParallaxDelta += scenePos - this.lastScenePos;
-    this.lastScenePos = scenePos;
-
-    this.updateBackground(scenePos);
-    this.scenery?.update(scenePos);
-    this.updateIllustrations(scenePos);
-    this.updateFinaleCentering(scenePos);
-    this.updateStoryTexts(scenePos);
-    this.updateScrollCue(scenePos);
-    this.updatePetalVisibility(scenePos);
-  }
-
-  private updateBackground(scenePos: number): void {
-    const lowerIdx = Math.min(Math.floor(scenePos), BG_PALETTES.length - 2);
-    const upperIdx = lowerIdx + 1;
-    const localT = clamp(scenePos - lowerIdx, 0, 1);
-
-    const from = BG_PALETTES[lowerIdx];
-    const to = BG_PALETTES[upperIdx];
-
-    const c0 = lerpRgb(from[0], to[0], localT);
-    const c1 = lerpRgb(from[1], to[1], localT);
-    const c2 = lerpRgb(from[2], to[2], localT);
-    const c3 = lerpRgb(from[3], to[3], localT);
-
-    if (this.bgLayer) {
-      this.bgLayer.nativeElement.style.background =
-        `linear-gradient(180deg, ${c0} 0%, ${c1} 34%, ${c2} 66%, ${c3} 100%)`;
+    const lerpRate = this.reducedMotion ? 1 : Math.min(1, dt * 11);
+    this.smoothScenePos = lerp(this.smoothScenePos, this.targetScenePos, lerpRate);
+    if (Math.abs(this.smoothScenePos - this.targetScenePos) < 0.0004) {
+      this.smoothScenePos = this.targetScenePos;
     }
 
-    document.documentElement.style.backgroundColor = c0;
-    document.body.style.backgroundColor = c3;
+    const scrollImpulse = this.smoothScenePos - this.lastSmoothPos;
+    this.lastSmoothPos = this.smoothScenePos;
+
+    const idleX = this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.45) * 0.22;
+    const idleY = this.reducedMotion ? 0 : Math.cos(this.elapsed * 0.35) * 0.14;
+    const tiltLerp = Math.min(1, dt * 4.5);
+    this.tiltX = lerp(this.tiltX, this.pointerTargetX * 0.7 + idleX, tiltLerp);
+    this.tiltY = lerp(this.tiltY, this.pointerTargetY * 0.52 + idleY, tiltLerp);
+
+    if (this.tapBounce > 0.001) {
+      this.tapBounce *= Math.pow(0.015, dt);
+    } else {
+      this.tapBounce = 0;
+    }
+
+    this.applySceneFrame(dt, scrollImpulse);
+    this.rafId = window.requestAnimationFrame(this.tick);
+  };
+
+  private computeWeights(pos: number): SceneWeights {
+    const s1 = 1 - smoothstep(0.14, 0.86, pos);
+    const s2 = pos <= 1 ? smoothstep(0.14, 0.86, pos) : 1 - smoothstep(0.14, 0.86, pos - 1);
+    const s3 = pos <= 2 ? smoothstep(0.14, 0.86, pos - 1) : 1 - smoothstep(0.14, 0.86, pos - 2);
+    const s4 = smoothstep(0.14, 0.86, pos - 2);
+    return { s1, s2, s3, s4, scenePos: pos };
+  }
+
+  private applySceneFrame(dt: number, scrollImpulse: number): void {
+    const pos = this.smoothScenePos;
+    const weights = this.computeWeights(pos);
+
     if (this.themeMetaEl) {
-      this.themeMetaEl.content = c0;
+      this.themeMetaEl.content = THEME_COLORS[Math.round(pos)] ?? THEME_COLORS[0];
     }
 
-    this.sunsetFactor = smoothstep(2.15, 2.95, scenePos);
-  }
+    this.scenery?.update(weights, this.tiltX, this.tiltY);
+    this.updateCharacters(weights);
+    this.updateStoryTexts(pos);
+    this.updateIndicators(pos, weights.s4);
 
-  private updateFinaleCentering(scenePos: number): void {
-    const finale = smoothstep(2.15, 2.95, scenePos);
     if (this.storyStage) {
-      this.storyStage.nativeElement.style.setProperty('--finale', finale.toFixed(4));
+      this.storyStage.nativeElement.style.setProperty('--finale', weights.s4.toFixed(4));
     }
+
+    this.fx.render(dt, weights, scrollImpulse, this.tiltX, this.tiltY);
   }
 
-  private updateIllustrations(scenePos: number): void {
-    if (!this.sceneImgs) {
-      return;
+  private updateCharacters(w: SceneWeights): void {
+    const ops = [w.s1, w.s2, w.s3, w.s4];
+
+    if (this.characterTilt) {
+      const bounceScale = 1 + Math.sin(this.tapBounce * Math.PI) * 0.045;
+      const cx = this.tiltX * 7;
+      const cy = this.tiltY * 4;
+      const rotY = this.tiltX * 2.4;
+      this.characterTilt.nativeElement.style.transform =
+        `perspective(760px) translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) rotateY(${rotY.toFixed(2)}deg) scale(${bounceScale.toFixed(4)})`;
     }
 
-    const lastIdx = this.scenes.length - 1;
-    let scene1Op = 0;
-    let scene2Op = 0;
-
-    this.sceneImgs.forEach((imgRef, i) => {
-      let opacity = 0;
-      let driftY = 0;
-
-      if (i === 0) {
-        const outT = smoothstep(0.14, 0.86, scenePos);
-        opacity = 1 - outT;
-        driftY = -16 * outT;
-        scene1Op = opacity;
-      } else if (i === lastIdx) {
-        const inT = smoothstep(0.14, 0.86, scenePos - (i - 1));
-        opacity = inT;
-        driftY = 16 * (1 - inT);
-      } else if (scenePos <= i) {
-        const inT = smoothstep(0.14, 0.86, scenePos - (i - 1));
-        opacity = inT;
-        driftY = 16 * (1 - inT);
-      } else {
-        const outT = smoothstep(0.14, 0.86, scenePos - i);
-        opacity = 1 - outT;
-        driftY = -16 * outT;
-      }
-
-      if (i === 1) {
-        scene2Op = opacity;
-      }
-
-      const scale = 0.97 + 0.03 * opacity;
+    // Scenes 1 & 2 are grounded inside their full-bleed environments; Scenes 3 & 4 float cleanly with rack-focus
+    this.sceneImgs?.forEach((imgRef, i) => {
+      const scene = this.scenes[i];
       const el = imgRef.nativeElement;
-      el.style.opacity = opacity.toFixed(3);
+      if (scene?.integratedInBg) {
+        el.style.opacity = '0';
+        return;
+      }
+
+      const op = ops[i];
+      const delta = w.scenePos - i;
+      const driftY = clamp(-delta * 16, -20, 20);
+      const scale = 0.94 + 0.06 * op;
+      const blur = (1 - op) * 5.5;
+      el.style.opacity = op.toFixed(3);
       el.style.transform = `translate3d(0, ${driftY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      el.style.filter =
+        blur > 0.15
+          ? `blur(${blur.toFixed(2)}px) drop-shadow(0 14px 22px rgba(34, 14, 34, 0.22))`
+          : 'drop-shadow(0 14px 22px rgba(34, 14, 34, 0.22))';
     });
 
-    // Character-anchored Scene 1 tea steam & Scene 2 live phone waves
+    // Show synced ground shadow only on Scenes 3 & 4
+    if (this.groundShadow) {
+      this.groundShadow.nativeElement.style.opacity = clamp(w.s3 + w.s4, 0, 1).toFixed(3);
+    }
+
+    // Track Scene 1 mug steam & Scene 2 phone signal waves with the exact background parallax
+    const bgX = -this.tiltX * 9;
+    const bgY1 = clamp(-w.scenePos * 26, -34, 34) - this.tiltY * 5;
+    const bgY2 = clamp(-(w.scenePos - 1) * 26, -34, 34) - this.tiltY * 5;
+
     if (this.teaSteam) {
-      this.teaSteam.nativeElement.style.opacity = (scene1Op * scene1Op).toFixed(3);
+      const el = this.teaSteam.nativeElement;
+      el.style.opacity = (w.s1 * w.s1).toFixed(3);
+      el.style.transform = `translate3d(calc(-50% + ${bgX.toFixed(1)}px), ${bgY1.toFixed(1)}px, 0)`;
     }
     if (this.phoneWaves) {
-      this.phoneWaves.nativeElement.style.opacity = (scene2Op * scene2Op).toFixed(3);
+      const el = this.phoneWaves.nativeElement;
+      el.style.opacity = (w.s2 * w.s2).toFixed(3);
+      el.style.transform = `translate3d(${bgX.toFixed(1)}px, ${bgY2.toFixed(1)}px, 0)`;
     }
   }
 
-  private updateStoryTexts(scenePos: number): void {
-    if (!this.sceneTexts) {
-      return;
-    }
-
-    this.sceneTexts.forEach((textRef, i) => {
-      const hasText = this.scenes[i]?.text.trim().length > 0;
+  private updateStoryTexts(pos: number): void {
+    this.sceneTexts?.forEach((textRef, i) => {
+      const scene = this.scenes[i];
       const el = textRef.nativeElement;
-
-      if (!hasText) {
+      if (!scene || scene.words.length === 0) {
         el.style.opacity = '0';
         el.setAttribute('aria-hidden', 'true');
         return;
       }
 
-      const delta = scenePos - i;
+      const delta = pos - i;
       const dist = Math.abs(delta);
-      const visibility = 1 - smoothstep(0.16, 0.56, dist);
-      const blurPx = (1 - visibility) * 9.5;
-      const shiftY = delta < 0 ? (1 - visibility) * 22 : -(1 - visibility) * 18;
+      const lineVis = 1 - smoothstep(0.18, 0.56, dist);
+      el.style.opacity = lineVis.toFixed(3);
+      el.style.color = scene.ink;
+      el.style.textShadow = scene.textShadow;
+      el.setAttribute('aria-hidden', lineVis < 0.25 ? 'true' : 'false');
 
-      el.style.opacity = visibility.toFixed(3);
-      el.style.filter = blurPx > 0.05 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
-      el.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0)`;
-      el.setAttribute('aria-hidden', visibility < 0.25 ? 'true' : 'false');
+      const wordEls = el.children;
+      const total = wordEls.length;
+      for (let w = 0; w < total; w++) {
+        const span = wordEls[w] as HTMLElement;
+        const stagger = total > 1 ? (w / (total - 1)) * 0.24 : 0;
+        const wordVis = clamp((lineVis - stagger) / (1 - stagger * 0.85), 0, 1);
+        const blurPx = (1 - wordVis) * 8;
+        const shiftY = delta < 0 ? (1 - wordVis) * 16 : -(1 - wordVis) * 12;
+        span.style.opacity = wordVis.toFixed(3);
+        span.style.filter = blurPx > 0.08 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+        span.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0)`;
+      }
     });
   }
 
-  private updateScrollCue(scenePos: number): void {
-    if (!this.scrollCue) {
-      return;
+  private updateIndicators(pos: number, finaleMix: number): void {
+    if (this.scrollCue) {
+      const fade = 1 - smoothstep(0.012, 0.13, pos);
+      const el = this.scrollCue.nativeElement;
+      el.style.opacity = fade.toFixed(3);
+      el.style.setProperty('--cue-y', `${((1 - fade) * 10).toFixed(1)}px`);
     }
 
-    const fade = 1 - smoothstep(0.015, 0.14, scenePos);
-    const el = this.scrollCue.nativeElement;
-    el.style.opacity = fade.toFixed(3);
-    el.style.setProperty('--cue-y', `${((1 - fade) * 10).toFixed(1)}px`);
+    if (this.progressRail) {
+      this.progressRail.nativeElement.style.opacity = (1 - finaleMix * 0.72).toFixed(3);
+    }
+
+    this.railDots?.forEach((dotRef, i) => {
+      const active = 1 - clamp(Math.abs(pos - i), 0, 1);
+      const dot = dotRef.nativeElement;
+      dot.style.transform = `scale(${(0.85 + active * 0.55).toFixed(2)})`;
+      dot.style.opacity = (0.32 + active * 0.68).toFixed(3);
+    });
   }
-
-  private updatePetalVisibility(scenePos: number): void {
-    this.petalOpacity = smoothstep(1.32, 2.02, scenePos);
-
-    if (this.petalBackCanvas) {
-      this.petalBackCanvas.nativeElement.style.opacity = this.petalOpacity.toFixed(3);
-    }
-    if (this.petalFrontCanvas) {
-      this.petalFrontCanvas.nativeElement.style.opacity = (this.petalOpacity * 0.92).toFixed(3);
-    }
-
-    if (this.petalOpacity > 0.005 && this.petalRafId === null) {
-      this.lastFrameTime = performance.now();
-      this.petalRafId = window.requestAnimationFrame(this.renderPetals);
-    } else if (this.petalOpacity <= 0.005 && this.petalRafId !== null) {
-      window.cancelAnimationFrame(this.petalRafId);
-      this.petalRafId = null;
-    }
-  }
-
-  private resizeCanvases(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvasW = window.innerWidth;
-    this.canvasH = window.innerHeight;
-
-    for (const ref of [this.petalBackCanvas, this.petalFrontCanvas]) {
-      if (!ref) continue;
-      const canvas = ref.nativeElement;
-      canvas.width = Math.round(this.canvasW * dpr);
-      canvas.height = Math.round(this.canvasH * dpr);
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-    }
-  }
-
-  private initPetals(): void {
-    const isMobile = this.canvasW < 768;
-    const backCount = isMobile ? 22 : 32;
-    const frontCount = isMobile ? 9 : 13;
-
-    this.backPetals = Array.from({ length: backCount }, () =>
-      this.createPetal(true, 'back')
-    );
-    this.frontPetals = Array.from({ length: frontCount }, () =>
-      this.createPetal(true, 'front')
-    );
-  }
-
-  private createPetal(randomY: boolean, depth: 'back' | 'front'): Petal {
-    const w = this.canvasW || 390;
-    const h = this.canvasH || 844;
-    const isFront = depth === 'front';
-
-    return {
-      x: Math.random() * (w + 60) - 30,
-      y: randomY ? Math.random() * h : -28 - Math.random() * 60,
-      size: isFront ? 10.5 + Math.random() * 7 : 4.5 + Math.random() * 3.5,
-      speedY: isFront ? 32 + Math.random() * 26 : 15 + Math.random() * 16,
-      driftX: isFront ? 14 + Math.random() * 18 : 5 + Math.random() * 10,
-      swayAmp: isFront ? 20 + Math.random() * 24 : 9 + Math.random() * 14,
-      swayFreq: isFront ? 0.65 + Math.random() * 0.7 : 0.45 + Math.random() * 0.6,
-      phase: Math.random() * Math.PI * 2,
-      rotation: Math.random() * Math.PI * 2,
-      rotSpeed: (Math.random() - 0.5) * (isFront ? 1.15 : 0.75),
-      flipPhase: Math.random() * Math.PI * 2,
-      flipSpeed: 0.65 + Math.random() * 1.05,
-      tint: Math.random(),
-      alpha: isFront ? 0.36 + Math.random() * 0.32 : 0.48 + Math.random() * 0.38,
-    };
-  }
-
-  private drawPetalLayer(
-    ctx: CanvasRenderingContext2D,
-    petals: Petal[],
-    dt: number,
-    motionScale: number,
-    parallaxPush: number
-  ): void {
-    ctx.clearRect(0, 0, this.canvasW, this.canvasH);
-    const warmShift = this.sunsetFactor;
-
-    for (const p of petals) {
-      p.y += p.speedY * dt * motionScale - parallaxPush;
-      p.phase += p.swayFreq * dt * motionScale;
-      p.x += (p.driftX + Math.sin(p.phase) * p.swayAmp) * dt * motionScale;
-      p.rotation += p.rotSpeed * dt * motionScale;
-      p.flipPhase += p.flipSpeed * dt * motionScale;
-
-      if (p.y > this.canvasH + 36) {
-        p.y = -28;
-        p.x = Math.random() * (this.canvasW + 40) - 20;
-      } else if (p.y < -42) {
-        p.y = this.canvasH + 28;
-        p.x = Math.random() * (this.canvasW + 40) - 20;
-      }
-      if (p.x > this.canvasW + 40) {
-        p.x = -30;
-      } else if (p.x < -40) {
-        p.x = this.canvasW + 30;
-      }
-
-      const flipScale = 0.38 + 0.62 * Math.abs(Math.cos(p.flipPhase));
-      const r = Math.round(lerp(lerp(255, 246, p.tint), 255, warmShift * 0.5));
-      const g = Math.round(lerp(lerp(196, 152, p.tint), 206, warmShift * 0.45));
-      const b = Math.round(lerp(lerp(216, 184, p.tint), 192, warmShift * 0.35));
-
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rotation);
-      ctx.scale(1, flipScale);
-
-      const grad = ctx.createRadialGradient(
-        -p.size * 0.2,
-        -p.size * 0.15,
-        0,
-        0,
-        0,
-        p.size * 1.15
-      );
-      grad.addColorStop(0, `rgba(255, 244, 248, ${(p.alpha * 0.95).toFixed(3)})`);
-      grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${p.alpha.toFixed(3)})`);
-      grad.addColorStop(
-        1,
-        `rgba(${r}, ${Math.max(120, g - 24)}, ${Math.max(150, b - 18)}, ${(p.alpha * 0.72).toFixed(3)})`
-      );
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(0, -p.size * 0.55);
-      ctx.bezierCurveTo(
-        p.size * 0.85,
-        -p.size * 0.95,
-        p.size * 1.1,
-        p.size * 0.35,
-        0,
-        p.size * 0.9
-      );
-      ctx.bezierCurveTo(
-        -p.size * 1.1,
-        p.size * 0.35,
-        -p.size * 0.85,
-        -p.size * 0.95,
-        0,
-        -p.size * 0.55
-      );
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  private readonly renderPetals = (now: number): void => {
-    if (this.petalOpacity <= 0.005) {
-      this.petalRafId = null;
-      return;
-    }
-
-    const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
-    this.lastFrameTime = now;
-
-    const motionScale = this.reducedMotion ? 0.18 : 1;
-    const scrollImpulse = this.reducedMotion ? 0 : this.scrollParallaxDelta;
-    this.scrollParallaxDelta = 0;
-
-    const backCtx = this.petalBackCanvas?.nativeElement.getContext('2d');
-    if (backCtx) {
-      this.drawPetalLayer(backCtx, this.backPetals, dt, motionScale, scrollImpulse * 36);
-    }
-
-    const frontCtx = this.petalFrontCanvas?.nativeElement.getContext('2d');
-    if (frontCtx) {
-      this.drawPetalLayer(frontCtx, this.frontPetals, dt, motionScale, scrollImpulse * 145);
-    }
-
-    this.petalRafId = window.requestAnimationFrame(this.renderPetals);
-  };
 }

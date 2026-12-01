@@ -1,82 +1,84 @@
-<div class="bg-layer" #bgLayer aria-hidden="true"></div>
 <app-parallax-scenery #scenery />
-<canvas class="petal-layer petal-back" #petalBackCanvas aria-hidden="true"></canvas>
+<canvas class="fx-canvas fx-back" #backCanvas aria-hidden="true"></canvas>
 
 <main class="story-track" aria-label="შენთვის">
   <div class="story-stage" #storyStage>
+    <!-- Scene 1: Soft animated CSS steam curls rising directly from her tea mug -->
+    <div class="tea-steam" #teaSteam aria-hidden="true">
+      <svg class="steam-wisp wisp-1" viewBox="0 0 24 44" fill="none">
+        <path
+          d="M12 42 C6 33, 18 24, 11 14 C7 8, 13 4, 15 2"
+          stroke="rgba(255, 252, 250, 0.9)"
+          stroke-width="2.4"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg class="steam-wisp wisp-2" viewBox="0 0 24 44" fill="none">
+        <path
+          d="M12 42 C18 32, 6 22, 13 12 C16 7, 11 4, 9 2"
+          stroke="rgba(255, 252, 250, 0.8)"
+          stroke-width="2.1"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg class="steam-wisp wisp-3" viewBox="0 0 24 44" fill="none">
+        <path
+          d="M12 42 C8 34, 16 25, 11 16 C8 10, 12 5, 14 2"
+          stroke="rgba(255, 248, 246, 0.72)"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </svg>
+    </div>
+
+    <!-- Scene 2: Concentric pulsing signal rings & sound waves radiating from his phone -->
+    <div class="phone-waves" #phoneWaves aria-hidden="true">
+      <span class="signal-ring ring-1"></span>
+      <span class="signal-ring ring-2"></span>
+      <svg class="wave-arc wave-1" viewBox="0 0 42 56" fill="none">
+        <path
+          d="M34 10 C18 16, 18 40, 34 46"
+          stroke="rgba(255, 232, 206, 0.8)"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg class="wave-arc wave-2" viewBox="0 0 42 56" fill="none">
+        <path
+          d="M32 6 C12 15, 12 41, 32 50"
+          stroke="rgba(255, 214, 198, 0.64)"
+          stroke-width="1.9"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg class="wave-arc wave-3" viewBox="0 0 42 56" fill="none">
+        <path
+          d="M30 4 C7 14, 7 42, 30 52"
+          stroke="rgba(255, 198, 212, 0.48)"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        />
+      </svg>
+    </div>
+
+    <!-- Scenes 3 & 4: Floating 3D characters with synced responsive ground shadow -->
     <section class="visual-zone" aria-hidden="true">
-      <div class="character-stage">
+      <div class="character-stage" #characterTilt>
         <div class="character-float">
-          @for (scene of scenes; track scene.id; let i = $index) {
+          @for (scene of scenes; track scene.id) {
             <img
               #sceneImg
               class="scene-illustration"
-              [class.is-initial]="i === 0"
               [src]="scene.image"
               [alt]="scene.alt"
-              [attr.fetchpriority]="i === 0 ? 'high' : 'auto'"
               decoding="async"
             />
           }
-
-          <!-- Scene 1: Soft animated CSS steam curls rising from her tea mug -->
-          <div class="tea-steam" #teaSteam>
-            <svg class="steam-wisp wisp-1" viewBox="0 0 24 44" fill="none">
-              <path
-                d="M12 42 C6 33, 18 24, 11 14 C7 8, 13 4, 15 2"
-                stroke="rgba(255, 252, 250, 0.85)"
-                stroke-width="2.4"
-                stroke-linecap="round"
-              />
-            </svg>
-            <svg class="steam-wisp wisp-2" viewBox="0 0 24 44" fill="none">
-              <path
-                d="M12 42 C18 32, 6 22, 13 12 C16 7, 11 4, 9 2"
-                stroke="rgba(255, 252, 250, 0.78)"
-                stroke-width="2.1"
-                stroke-linecap="round"
-              />
-            </svg>
-            <svg class="steam-wisp wisp-3" viewBox="0 0 24 44" fill="none">
-              <path
-                d="M12 42 C8 34, 16 25, 11 16 C8 10, 12 5, 14 2"
-                stroke="rgba(255, 248, 246, 0.7)"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-            </svg>
-          </div>
-
-          <!-- Scene 2: Subtle pulsing sound wave / signal rings radiating from his phone -->
-          <div class="phone-waves" #phoneWaves>
-            <svg class="wave-arc wave-1" viewBox="0 0 42 56" fill="none">
-              <path
-                d="M34 10 C18 16, 18 40, 34 46"
-                stroke="rgba(164, 96, 132, 0.56)"
-                stroke-width="2.2"
-                stroke-linecap="round"
-              />
-            </svg>
-            <svg class="wave-arc wave-2" viewBox="0 0 42 56" fill="none">
-              <path
-                d="M32 6 C12 15, 12 41, 32 50"
-                stroke="rgba(184, 112, 146, 0.48)"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-            </svg>
-            <svg class="wave-arc wave-3" viewBox="0 0 42 56" fill="none">
-              <path
-                d="M30 4 C7 14, 7 42, 30 52"
-                stroke="rgba(208, 134, 164, 0.4)"
-                stroke-width="1.75"
-                stroke-linecap="round"
-              />
-            </svg>
-          </div>
         </div>
 
-        <div class="ground-shadow"></div>
+        <div class="ground-shadow-wrap" #groundShadow>
+          <div class="ground-shadow"></div>
+        </div>
       </div>
     </section>
 
@@ -89,7 +91,9 @@
             [class.is-initial]="i === 0"
             [attr.aria-hidden]="i === 0 ? 'false' : 'true'"
           >
-            {{ scene.text }}
+            @for (word of scene.words; track $index) {
+              <span class="story-word">{{ word }}</span>
+            }
           </p>
         }
       </div>
@@ -99,7 +103,13 @@
         <span class="scroll-cue-line"></span>
       </div>
     </section>
+
+    <div class="progress-rail" #progressRail aria-hidden="true">
+      @for (scene of scenes; track scene.id) {
+        <span class="rail-dot" #railDot></span>
+      }
+    </div>
   </div>
 </main>
 
-<canvas class="petal-layer petal-front" #petalFrontCanvas aria-hidden="true"></canvas>
+<canvas class="fx-canvas fx-front" #frontCanvas aria-hidden="true"></canvas>
