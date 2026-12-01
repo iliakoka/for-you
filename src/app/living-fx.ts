@@ -1,4 +1,5 @@
 export interface SceneWeights {
+  w0: number;
   s1: number;
   s2: number;
   s3: number;
@@ -258,6 +259,7 @@ export class LivingFxEngine {
 
     // Back canvas: only draw currently visible scenes
     const hasBackWork =
+      weights.w0 > 0.005 ||
       weights.s1 > 0.005 ||
       weights.s2 > 0.005 ||
       weights.s3 > 0.005 ||
@@ -267,6 +269,9 @@ export class LivingFxEngine {
       backCtx.clearRect(0, 0, this.w, this.h);
       this.backWasDirty = true;
 
+      if (weights.w0 > 0.005) {
+        this.drawDustMotes(backCtx, dt * motion, weights.w0 * 0.65, 0.12, 0.88);
+      }
       if (weights.s1 > 0.005) {
         this.drawScene1Atmosphere(backCtx, dt * motion, weights.s1, tiltX, tiltY);
       }

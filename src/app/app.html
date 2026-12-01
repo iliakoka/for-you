@@ -3,6 +3,14 @@
 
 <main class="story-track" aria-label="შენთვის">
   <div class="story-stage" #storyStage>
+    <!-- Welcome Landing Scene -->
+    <section class="welcome-layer" #welcomeLayer aria-label="მისალმება">
+      <div class="welcome-content">
+        <h1 class="welcome-title">{{ welcome.title }}</h1>
+        <p class="welcome-subtitle">{{ welcome.subtitle }}</p>
+      </div>
+    </section>
+
     <!-- Scene 1: Soft animated CSS steam curls rising directly from her tea mug -->
     <div class="tea-steam" #teaSteam aria-hidden="true">
       <svg class="steam-wisp wisp-1" viewBox="0 0 24 44" fill="none">
@@ -84,13 +92,8 @@
 
     <section class="copy-zone" aria-live="polite">
       <div class="copy-stack">
-        @for (scene of scenes; track scene.id; let i = $index) {
-          <p
-            #sceneText
-            class="story-line"
-            [class.is-initial]="i === 0"
-            [attr.aria-hidden]="i === 0 ? 'false' : 'true'"
-          >
+        @for (scene of scenes; track scene.id) {
+          <p #sceneText class="story-line" aria-hidden="true">
             @for (word of scene.words; track $index) {
               <span class="story-word">{{ word }}</span>
             }
@@ -105,7 +108,7 @@
     </section>
 
     <div class="progress-rail" #progressRail aria-hidden="true">
-      @for (scene of scenes; track scene.id) {
+      @for (step of railSteps; track step) {
         <span class="rail-dot" #railDot></span>
       }
     </div>

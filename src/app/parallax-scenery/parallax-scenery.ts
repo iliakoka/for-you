@@ -38,6 +38,7 @@ export class ParallaxScenery {
 
   @ViewChildren('ambientImg') private ambientImgs?: QueryList<ElementRef<HTMLImageElement>>;
   @ViewChildren('envImg') private envImgs?: QueryList<ElementRef<HTMLImageElement>>;
+  @ViewChild('welcomeBg') private welcomeBg?: ElementRef<HTMLDivElement>;
   @ViewChild('scene1Fx') private scene1Fx?: ElementRef<HTMLDivElement>;
   @ViewChild('scene2Fx') private scene2Fx?: ElementRef<HTMLDivElement>;
   @ViewChild('scene3Fx') private scene3Fx?: ElementRef<HTMLDivElement>;
@@ -51,6 +52,10 @@ export class ParallaxScenery {
   update(weights: SceneWeights, tiltX: number, tiltY: number, isDesktop: boolean): void {
     const ops = [weights.s1, weights.s2, weights.s3, weights.s4];
     const scenePos = weights.scenePos;
+
+    if (this.welcomeBg) {
+      setLayerState(this.welcomeBg.nativeElement, weights.w0, weights.w0 > 0.004 && weights.w0 < 0.996);
+    }
 
     // Pure GPU opacity + translate3d/scale (ZERO animated filter: blur!)
     this.envImgs?.forEach((imgRef, i) => {

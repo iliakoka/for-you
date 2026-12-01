@@ -14,11 +14,15 @@
 
 <!-- Centered 9:16 cinematic stage frame (full-bleed edge-to-edge on mobile) -->
 <div class="env-frame" aria-hidden="true">
+  <!-- Welcome landing scene backdrop: warm dusk-lavender & soft blush matching Scene 1 -->
+  <div class="welcome-bg" #welcomeBg>
+    <div class="welcome-glow"></div>
+  </div>
+
   @for (src of bgImages; track src; let i = $index) {
     <img
       #envImg
       class="env-img"
-      [class.is-initial]="i === 0"
       [class.is-grounded]="i < 2"
       [src]="src"
       alt=""

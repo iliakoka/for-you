@@ -28,6 +28,14 @@ export interface StoryScene {
 }
 
 /**
+ * Editable Welcome page text.
+ */
+export const welcome = {
+  title: 'ნატა',
+  subtitle: 'ვიფიქრე ამით ცოტა გახალისდებოდი',
+};
+
+/**
  * Editable Georgian story copy & relative scene image paths.
  * Keep image paths relative (no leading slash) for GitHub Pages subpath hosting.
  */
@@ -75,7 +83,9 @@ export const scenes: StoryScene[] = RAW_SCENES.map((s) => ({
   words: s.text ? s.text.split(' ') : [],
 }));
 
-const THEME_COLORS = ['#47384d', '#1b1b22', '#f4cdd8', '#6a3b7c'];
+// Index 0 = Welcome page, 1..4 = Story Scenes 1..4
+const TOTAL_STEPS = scenes.length + 1;
+const THEME_COLORS = ['#e5d8e9', '#47384d', '#1b1b22', '#f4cdd8', '#6a3b7c'];
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
@@ -98,11 +108,14 @@ function lerp(a: number, b: number, t: number): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App implements AfterViewInit, OnDestroy {
+  readonly welcome = welcome;
   readonly scenes = scenes;
+  readonly railSteps = Array.from({ length: TOTAL_STEPS }, (_, i) => i);
   readonly scrollCueText = 'ჩამოსქროლე';
 
   @ViewChild('scenery') private scenery?: ParallaxScenery;
   @ViewChild('storyStage') private storyStage?: ElementRef<HTMLDivElement>;
+  @ViewChild('welcomeLayer') private welcomeLayer?: ElementRef<HTMLElement>;
   @ViewChild('characterTilt') private characterTilt?: ElementRef<HTMLDivElement>;
   @ViewChild('groundShadow') private groundShadow?: ElementRef<HTMLDivElement>;
   @ViewChild('teaSteam') private teaSteam?: ElementRef<HTMLDivElement>;
@@ -128,8 +141,9 @@ export class App implements AfterViewInit, OnDestroy {
   private lastThemeIdx = -1;
   private themeMetaEl: HTMLMetaElement | null = null;
 
-  private targetScenePos = 0;
-  private smoothScenePos = 0;
+  // Continuous position 0..4 (0 = Welcome, 1..4 = Scenes 1..4)
+  private targetPos = 0;
+  private smoothPos = 0;
   private lastSmoothPos = 0;
 
   private pointerTargetX = 0;
@@ -141,7 +155,7 @@ export class App implements AfterViewInit, OnDestroy {
 
   private readonly onScroll = (): void => {
     const progress = clamp(window.scrollY / this.maxScroll, 0, 1);
-    this.targetScenePos = progress * (this.scenes.length - 1);
+    this.targetPos = progress * (TOTAL_STEPS - 1);
   };
 
   private readonly onResize = (): void => {
@@ -153,7 +167,6 @@ export class App implements AfterViewInit, OnDestroy {
   };
 
   private readonly onPointerMove = (e: PointerEvent): void => {
-    // Skip touchmove to keep native iOS scrolling completely uninterrupted
     if (e.pointerType === 'touch') return;
 
     const w = Math.max(1, window.innerWidth);
@@ -165,7 +178,7 @@ export class App implements AfterViewInit, OnDestroy {
       const now = performance.now();
       if (now - this.lastDragBurst > 110) {
         this.lastDragBurst = now;
-        this.fx.burstAt(e.clientX, e.clientY, this.smoothScenePos, true);
+        this.fx.burstAt(e.clientX, e.clientY, Math.max(0, this.smoothPos - 1), true);
       }
     }
   };
@@ -175,9 +188,11 @@ export class App implements AfterViewInit, OnDestroy {
     const h = Math.max(1, window.innerHeight);
     this.pointerTargetX = clamp((e.clientX / w) * 2 - 1, -1, 1);
     this.pointerTargetY = clamp((e.clientY / h) * 2 - 1, -1, 1);
-    this.fx.burstAt(e.clientX, e.clientY, this.smoothScenePos, false);
 
-    if (this.characterTilt && this.smoothScenePos > 1.5) {
+    const storyPos = this.smoothPos - 1;
+    this.fx.burstAt(e.clientX, e.clientY, Math.max(0, storyPos), false);
+
+    if (this.characterTilt && storyPos > 1.5) {
       const rect = this.characterTilt.nativeElement.getBoundingClientRect();
       const nearChar =
         e.clientX >= rect.left - 30 &&
@@ -186,11 +201,11 @@ export class App implements AfterViewInit, OnDestroy {
         e.clientY <= rect.bottom + 20;
       if (nearChar) {
         this.tapBounce = 1;
-        if (this.smoothScenePos > 2.4) {
+        if (storyPos > 2.4) {
           this.fx.burstAt(
             rect.left + rect.width * 0.5,
             rect.top + rect.height * 0.54,
-            this.smoothScenePos,
+            storyPos,
             false
           );
         }
@@ -214,7 +229,6 @@ export class App implements AfterViewInit, OnDestroy {
         : false;
     this.themeMetaEl = document.querySelector('meta[name="theme-color"]');
 
-    // Run all scroll, pointer, image decode, and rAF loops completely outside Angular's Zone
     this.ngZone.runOutsideAngular(() => {
       this.measureViewport();
       this.preloadImages();
@@ -228,8 +242,8 @@ export class App implements AfterViewInit, OnDestroy {
       }
 
       this.onScroll();
-      this.smoothScenePos = this.targetScenePos;
-      this.lastSmoothPos = this.targetScenePos;
+      this.smoothPos = this.targetPos;
+      this.lastSmoothPos = this.targetPos;
       this.applySceneFrame(0.016, 0);
 
       window.addEventListener('scroll', this.onScroll, { passive: true });
@@ -290,15 +304,14 @@ export class App implements AfterViewInit, OnDestroy {
     this.lastFrameTime = now;
     this.elapsed += dt;
 
-    // Crisp scroll responsiveness on mobile with subtle damping
     const lerpRate = this.reducedMotion ? 1 : Math.min(1, dt * 14);
-    this.smoothScenePos = lerp(this.smoothScenePos, this.targetScenePos, lerpRate);
-    if (Math.abs(this.smoothScenePos - this.targetScenePos) < 0.0004) {
-      this.smoothScenePos = this.targetScenePos;
+    this.smoothPos = lerp(this.smoothPos, this.targetPos, lerpRate);
+    if (Math.abs(this.smoothPos - this.targetPos) < 0.0004) {
+      this.smoothPos = this.targetPos;
     }
 
-    const scrollImpulse = this.smoothScenePos - this.lastSmoothPos;
-    this.lastSmoothPos = this.smoothScenePos;
+    const scrollImpulse = this.smoothPos - this.lastSmoothPos;
+    this.lastSmoothPos = this.smoothPos;
 
     const idleX = this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.45) * 0.18;
     const idleY = this.reducedMotion ? 0 : Math.cos(this.elapsed * 0.35) * 0.12;
@@ -317,15 +330,17 @@ export class App implements AfterViewInit, OnDestroy {
   };
 
   private computeWeights(pos: number): SceneWeights {
-    const s1 = 1 - smoothstep(0.14, 0.86, pos);
-    const s2 = pos <= 1 ? smoothstep(0.14, 0.86, pos) : 1 - smoothstep(0.14, 0.86, pos - 1);
-    const s3 = pos <= 2 ? smoothstep(0.14, 0.86, pos - 1) : 1 - smoothstep(0.14, 0.86, pos - 2);
-    const s4 = smoothstep(0.14, 0.86, pos - 2);
-    return { s1, s2, s3, s4, scenePos: pos };
+    const w0 = 1 - smoothstep(0.12, 0.84, pos);
+    const s1 = pos <= 1 ? smoothstep(0.14, 0.86, pos) : 1 - smoothstep(0.14, 0.86, pos - 1);
+    const s2 = pos <= 2 ? smoothstep(0.14, 0.86, pos - 1) : 1 - smoothstep(0.14, 0.86, pos - 2);
+    const s3 = pos <= 3 ? smoothstep(0.14, 0.86, pos - 2) : 1 - smoothstep(0.14, 0.86, pos - 3);
+    const s4 = smoothstep(0.14, 0.86, pos - 3);
+    // storyPos maps Scene 1 -> 0, Scene 2 -> 1, Scene 3 -> 2, Scene 4 -> 3
+    return { w0, s1, s2, s3, s4, scenePos: pos - 1 };
   }
 
   private applySceneFrame(dt: number, scrollImpulse: number): void {
-    const pos = this.smoothScenePos;
+    const pos = this.smoothPos;
     const weights = this.computeWeights(pos);
 
     const activeIdx = Math.round(pos);
@@ -335,8 +350,9 @@ export class App implements AfterViewInit, OnDestroy {
     }
 
     this.scenery?.update(weights, this.tiltX, this.tiltY, this.isDesktop);
+    this.updateWelcome(weights.w0);
     this.updateCharacters(weights);
-    this.updateStoryTexts(pos);
+    this.updateStoryTexts(weights.scenePos);
     this.updateIndicators(pos, weights.s4);
 
     if (this.storyStage) {
@@ -344,6 +360,23 @@ export class App implements AfterViewInit, OnDestroy {
     }
 
     this.fx.render(dt, weights, scrollImpulse, this.tiltX, this.tiltY);
+  }
+
+  private updateWelcome(w0: number): void {
+    if (!this.welcomeLayer) return;
+    const el = this.welcomeLayer.nativeElement;
+    const hidden = w0 <= 0.004;
+    el.style.visibility = hidden ? 'hidden' : 'visible';
+    el.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+    if (hidden) {
+      el.style.opacity = '0';
+      return;
+    }
+
+    const shiftY = -(1 - w0) * 28;
+    const scale = 0.96 + 0.04 * w0;
+    el.style.opacity = w0.toFixed(3);
+    el.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
   }
 
   private updateCharacters(w: SceneWeights): void {
@@ -361,7 +394,6 @@ export class App implements AfterViewInit, OnDestroy {
       }
     }
 
-    // Pure GPU opacity + transform transitions (ZERO animated filter: blur or drop-shadow)
     this.sceneImgs?.forEach((imgRef, i) => {
       const scene = this.scenes[i];
       const el = imgRef.nativeElement;
@@ -414,7 +446,7 @@ export class App implements AfterViewInit, OnDestroy {
     }
   }
 
-  private updateStoryTexts(pos: number): void {
+  private updateStoryTexts(storyPos: number): void {
     this.sceneTexts?.forEach((textRef, i) => {
       const scene = this.scenes[i];
       const el = textRef.nativeElement;
@@ -425,7 +457,7 @@ export class App implements AfterViewInit, OnDestroy {
         return;
       }
 
-      const delta = pos - i;
+      const delta = storyPos - i;
       const dist = Math.abs(delta);
       const lineVis = 1 - smoothstep(0.18, 0.56, dist);
       const hidden = lineVis <= 0.004;
@@ -441,7 +473,6 @@ export class App implements AfterViewInit, OnDestroy {
       el.style.color = scene.ink;
       el.style.textShadow = scene.textShadow;
 
-      // Pure GPU staggered opacity + translate3d + subtle scale (ZERO blur passes!)
       const wordEls = el.children;
       const total = wordEls.length;
       for (let w = 0; w < total; w++) {
@@ -458,7 +489,7 @@ export class App implements AfterViewInit, OnDestroy {
 
   private updateIndicators(pos: number, finaleMix: number): void {
     if (this.scrollCue) {
-      const fade = 1 - smoothstep(0.012, 0.13, pos);
+      const fade = 1 - smoothstep(0.015, 0.16, pos);
       const el = this.scrollCue.nativeElement;
       el.style.visibility = fade <= 0.004 ? 'hidden' : 'visible';
       if (fade > 0.004) {
